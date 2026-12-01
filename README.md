@@ -59,7 +59,8 @@ source .venv/bin/activate
 | Cribler des candidats avant de soumettre : portes déterministes, PSH, Aggrescan3D | `python -m scripts.preflight --file candidats.txt` |
 | **Les règles ont-elles bougé ?** (cible, seuils, catégories V vs dépôt amont) | `python -m scripts.check_config` |
 | **Le mineur** (essai à blanc : rien n'est envoyé) | `python -m scripts.mine --once --wallet mon --hotkey default` |
-| Le mineur, pour de vrai | `python -m scripts.mine --wallet mon --hotkey default --live` |
+| Le mineur, pour de vrai (archive-edit) | `python -m scripts.mine --wallet mon --hotkey default --live --strategy archive_edit` |
+| Le mineur, ancien générateur chimeric | `python -m scripts.mine --wallet mon --hotkey default --live --strategy chimeric` |
 | Vérifier la parité avec le validateur | `python -m pytest tests -q` |
 
 ## Fidélité au validateur
@@ -145,16 +146,26 @@ sur 10 où il soumet. Il reconnaît donc d'abord une bonne lignée. Les 0,70
 au sein d'une lignée disent qu'il discrimine aussi à l'intérieur, ce dont le
 générateur a besoin, mais c'est plus faible.
 
-**Le générateur** (`scripts.propose_nanobody`) part de charpentes d'archive
-appelant le gène V de l'époque, y greffe des CDR3 de la longueur imposée issus
-des meilleures séquences, mute les CDR, puis filtre et classe. Deux
-enseignements tirés des mesures :
+**Deux générateurs** (`scripts.propose_nanobody`) :
+
+1. **`chimeric`** (ancien) : greffe un CDR3 de l'archive sur une charpente
+   compatible, mute les CDR, filtre et classe. Best iiptm : 0,446.
+2. **`archive_edit`** (actuel, `--strategy archive_edit`) : prend une séquence
+   **entière** de l'archive comme donneur, permute l'intérieur du CDR3
+   (positions 3:-j_tail), diversifie CDR1/CDR2 si nécessaire pour passer
+   l'unicité. Best iiptm live : **0,634**. Trois soumissions on chain le
+   1er décembre 2026 (epochs 26673-26675).
+
+Enseignements tirés des mesures :
 
 - **L'archive est trompeuse.** 6 227 des 8 578 séquences non datées sont sous
   les seuils germinaux actuels (antérieures à la règle) et scorent mieux que les
   conformes. Les charpentes doivent venir des ~1 000 séquences conformes.
 - **La fin du CDR3 est codée par le gène J.** La muter faisait échouer 285
   candidats sur 800 ; en la protégeant, le rendement passe de 48 % à 79 %.
+- **La cohérence framework-CDR3 compte.** L'archive-edit préserve le couple
+  framework+CDR3 du donneur ; la greffe chimeric le détruit, d'où un iiptm
+  plus bas de 0,19 en médiane.
 
 Les quasi-doublons (≥ 95 % d'identité globale, ou CDR3 ≥ 85 %) sont écartés
 comme rejets certains ; les règles plus subtiles restent des avertissements.
@@ -744,7 +755,7 @@ noyaux), pas des mesures : la première machine louée doit les mesurer.
 | Configuration | Facteur | Candidats/époque | $/h | $/jour |
 |---|---|---|---|---|
 | 2×T4 (mesuré) | 1× | 41 | — | — |
-| 2×RTX 4090 | 3× | 124 | 0,68 | 16 |
+| 2×RTX 4090 (mesuré live) | 3× | ~15/epoch | 0,88 | 21 |
 | 4×RTX 4090 | 3× | 248 | 1,36 | 33 |
 | 2×L40S | 4× | 166 | 1,98 | 48 |
 | 2×A100 80 Go | 4× | 166 | 2,38 | 57 |

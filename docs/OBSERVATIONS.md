@@ -331,3 +331,133 @@ trois hypothèses et une journée de rétro-ingénierie n'ont pas résolu.
 Il faut la demander sur le Discord de NOVA, avec l'UID 22 et une époque précise
 (26174 est la meilleure : seulement 2 rejets sur 38, donc la question est
 nette).
+
+---
+
+# Production du 2026-12-01 — archive-edit, UID 48, 3 soumissions
+
+## Contexte
+
+- Machine : 2× RTX 4090 (Lium, 0,88 $/h, pod eager-lion-ea)
+- UID 48 (hotkey sub68, nouveau registration sur netuid 68)
+- Stratégie : `archive_edit` (séquences entières de l'archive, permutation CDR3 intérieure)
+- Générateur : `ArchiveEditGenerator` (branche `claude/eloquent-feynman-ipdup2`)
+- Coût total : ~$0,88 (1h de GPU effective sur 3h de wall clock)
+
+## Résultats des 3 epochs
+
+### Epoch 26673 (CDR3=10, V=IGHV3-66)
+
+| Étape | Résultat |
+|---|---|
+| Générés | 5000 |
+| Valides | 2270 (45 %) — V identity rejections dues aux mutations CDR1/CDR2 |
+| PSH pool / PSH best | 17 / 73,7 (0 % chance de refus) |
+| Archive pass | 8/13 |
+| Developability pass | 2/8 (TNP: 2 PNC, A3D: 4 rejetés) |
+| BoltzGen scorés | 2 |
+| Best design_iiptm | **0,632** (rank_sum 13) |
+| Soumis | ✓ (hash 0x3757…) |
+| Temps total | 621 s (10,4 min) |
+
+Séquence soumise : `EVQLVESGGGSVQPGGSLSLSCAASGFTHHTHFMSWVRQAPGEEREWVSVIY
+SKGEDYHADSVEGRFTISRDNSGNTLYLQMNSLRAEDTAVYYCARESYQPYDYWGQGTLVTVSS`
+CDR3 : `ARESYQPYDY`
+
+### Epoch 26674 (CDR3=20, V=IGHV3-66)
+
+| Étape | Résultat |
+|---|---|
+| Générés | 5000 |
+| Valides | 5000 (100 %) — CDR3 long, pas besoin de mutations CDR1/CDR2 |
+| PSH pool / PSH best | 66 / 73,3 (0 % chance de refus) |
+| Archive pass | 24/27 |
+| Developability pass | 15/24 (TNP: 3 rejetés, A3D: 2 rejetés) |
+| BoltzGen scorés | 15 |
+| Best design_iiptm | **0,634** (rank_sum 19) |
+| Soumis | ✓ (hash 0x8f15…) |
+| Temps total | 1277 s (21,3 min) |
+
+Séquence soumise : `EVQLVESGGGLVQPGGSLRLSCAASGTTFSQGQMSWVHQAPGNQREWVSVIY
+SGSSTYHADSVEGRFTISRDNTKNTLYLQTQSLRAEDTAVYYCAREGDRQGDKYGPRDGPFDYWGQGTLVTVSS`
+CDR3 : `AREGDRQGDKYGPRDGPFDY`
+
+### Epoch 26675 (CDR3=5, V=IGHV3-66)
+
+| Étape | Résultat |
+|---|---|
+| Générés | 5000 |
+| Valides | 1835 (37 %) — CDR3 très court, mutations CDR1/CDR2 massives |
+| PSH pool / PSH best | 13 / 73,0 (0 % chance de refus) |
+| Archive pass | 13/13 (100 %) |
+| Developability pass | 4/13 (TNP: 1 rejeté, A3D: 5 rejetés) |
+| BoltzGen scorés | 4 |
+| Best design_iiptm | **0,258** (rank_sum 12) |
+| Soumis | ✓ (hash 0x4ba3…) |
+| Temps total | 539 s (9,0 min) |
+
+Séquence soumise : `EDQLVESGGGLVQPGGSLRLSCAASFTTKSIQYMSWVRQAPGQEREWVSVEY
+YDGSGYHADSVEGRFTISRDNSKNTLYLQMQSLRAEDTAVYYCIRRDVWGQGTTVTVSS`
+CDR3 : `IRRDV`
+
+## Diagnostic
+
+### Ce qui fonctionne
+
+1. **Pipeline complet opérationnel** : propose → PSH 3-fold → archive dedup →
+   developability (TNP + A3D) → BoltzGen → timelock → commit on chain → GitHub.
+   Trois soumissions réussies, zéro crash.
+
+2. **PSH sous contrôle** : best PSH 72-74 sur les 3 epochs, 0 % de risque de
+   refus (seuil à 89, médiane acceptée 83,5). La réparation de mkdssp 3.x et
+   du symlink dssp fonctionne.
+
+3. **Archive dedup fonctionne** : 100 % pass sur CDR3=5 (diversification
+   CDR1/CDR2 suffisante), 89 % sur CDR3=20, 62 % sur CDR3=10.
+
+4. **Timing confortable** : 9-21 min par epoch sur un budget de 68 min.
+
+### Faiblesses identifiées
+
+1. **CDR3 court (≤5) ne lie pas** : iiptm 0,258, interaction_pae 21,3. Le CDR3
+   est trop petit pour être la boucle de liaison. Sur ces epochs, l'archive-edit
+   n'a pas d'avantage sur le chimeric.
+
+2. **V identity degradation sur CDR3 court (≤10)** : la diversification
+   CDR1/CDR2 (nécessaire pour passer < 95 % whole-sequence identity) fait tomber
+   la V identity sous 82 % pour 55 % des candidats. Cause : les mutations
+   touchent des positions FR autant que CDR, et le calcul de V identity couvre
+   toute la région V (FR + CDR).
+
+3. **iiptm 0,63 vs archive 0,72** : la permutation de CDR3 dégrade l'iiptm
+   d'environ 0,09. C'est mieux que le chimeric (0,45) mais pas encore au niveau
+   du champ. Pistes : muter moins de positions, ou sélectionner parmi plus de
+   permutations.
+
+4. **Développabilité reste le goulot** : A3D rejette 20-38 % des candidats.
+   C'est cohérent avec les mesures de novembre (39 % de rejet A3D).
+
+### Comparaison avec le run de novembre (UID 22, chimeric)
+
+| Métrique | Nov (chimeric) | Déc (archive-edit) |
+|---|---|---|
+| Stratégie | greffe CDR3 + mutations | archive entière + permutation CDR3 |
+| Best iiptm | 0,406-0,682 | 0,258-0,634 |
+| Soumissions notées | 0/10 (toutes rejetées) | en attente (3 soumises) |
+| PSH | 92-104 (au-dessus du seuil) | 73 (bien en dessous) |
+| Développabilité | non testée | testée (TNP + A3D) |
+
+Le progrès principal est la **conformité** : PSH sous contrôle, développabilité
+testée en amont, pipeline de bout en bout vérifié. L'ancien pipeline soumettait
+des séquences que le validateur rejetait systématiquement.
+
+## Prochaines étapes
+
+1. **Attendre les reveals** des 3 epochs pour vérifier l'acceptation par le
+   validateur et calibrer nos scores locaux vs les leurs.
+2. **Améliorer la diversification CDR3 court** : muter les positions CDR plutôt
+   que FR pour préserver la V identity.
+3. **Entraîner un surrogate iiptm** une fois qu'on a 15+ résultats validés,
+   pour remplacer le tri PSH par un tri prédictif.
+4. **Explorer des mutations CDR3 moins destructrices** : au lieu de permuter
+   l'intérieur, substituer 1-2 positions chimiquement similaires.

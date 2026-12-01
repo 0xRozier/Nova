@@ -1,6 +1,6 @@
 # Où en est le projet
 
-Passation pour le prochain agent. Mis à jour le 2026-11-27, branche
+Passation pour le prochain agent. Mis à jour le 2026-12-01, branche
 `claude/eloquent-feynman-ipdup2`.
 
 **Sur l'état des tests, et ne pas s'y laisser prendre.** Dans un conteneur neuf
@@ -51,9 +51,11 @@ Une soumission franchit deux barrières puis est notée :
    contre le top 50), nativité, développabilité.
 3. **Notation** BoltzGen : rang-somme sur dix métriques.
 
-**Règle du dépôt à respecter : ne pas engager de TAO pendant la recherche.** Le
-dépôt a 1 époque journalisée en dry-run et **0 soumission**. Un jeton GitHub ne
-doit jamais passer par la conversation (`docs/DEPLOY.md`).
+**Le 1er décembre 2026, le mineur a soumis pour la première fois.** Trois
+soumissions on chain (epochs 26673, 26674, 26675) depuis un pod Lium 2×RTX4090,
+UID 48, stratégie `archive_edit`. Les résultats du validateur ne sont pas encore
+disponibles. Un jeton GitHub ne doit jamais passer par la conversation
+(`docs/DEPLOY.md`, `docs/LIUM_DEPLOY.md`).
 
 ---
 
@@ -120,6 +122,9 @@ décomposition qui a trouvé le levier du §87.
 | meilleur iiptm d'une séquence **conforme de l'archive**, vérifié par nous | **0,787** | §92 |
 | fidélité de l'instrument sur la cible vivante, séquences conformes | ρ **+1,000**, décalage −0,010, pae +0,03 (n=7) | §92 |
 | séquences conformes dans l'archive P05231 | **4 317**, médiane **0,724**, 61,5 % au-dessus de 0,70 | §91 |
+| meilleur iiptm **soumis live** (archive-edit, CDR3 20) | **0,634** | 1er déc. |
+| meilleur iiptm **soumis live** (archive-edit, CDR3 10) | **0,632** | 1er déc. |
+| meilleur iiptm **soumis live** (archive-edit, CDR3 5) | **0,258** | 1er déc. |
 | part du top 24 de la cible qui passe la couche 1 | **12 sur 24** | §90 |
 | transfert entre cibles, métrique d'**interface** | **ρ = +0,003 ± 0,15** | §80 |
 | transfert entre cibles, `design_ptm` (repliement du monomère) | **ρ = +0,487** | §87 |
@@ -310,6 +315,8 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | `design_ptm` comme cible de substitution | prospectif ρ +0,145, iiptm en baisse | §89 |
 | « permuter le CDR3 donne une jumelle diverse **au même score** » | faux : déplacement 10× le bruit intra-run, 29/38 permutations au-delà | §90 |
 | la permutation du CDR3 à 0,70-0,79 | **impossible à poser** : 0 séquence sur 311 au-dessus de 0,45 sur cette cible | §90 |
+| archive-edit avec CDR3 court (≤5) | iiptm 0,258 — le CDR3 est trop court pour lier | 1er déc. |
+| archive-edit avec CDR3 moyen-long (10-20) | **ouvert** : iiptm 0,63, au-dessus du chimeric (0,45), en dessous de l'archive (0,72) | 1er déc. |
 
 ---
 
@@ -327,50 +334,46 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
    `ptm` prédit monte. La restriction d'étendue est écartée : le `ptm` mesuré a
    un écart-type de 0,0150, soit 4,4 fois le bruit.
 
-3. **La piste neuve, et c'est la première depuis le §85 : partir de l'archive.**
-   Le vivier de donneurs de ce dépôt a toujours été **nos propres candidats**.
-   Le §90 a permuté des séquences à 0,26-0,39, le §77 a greffé sur 61H7 à
-   0,178, le §68 a greffé un motif cristallographique. Or l'archive publique de
-   la cible porte **4 317 séquences conformes aux planchers d'aujourd'hui,
-   médiane 0,724**, et nous venons d'en vérifier une à **0,787** sur notre
-   propre instrument (§92). Personne n'a jamais pris une de ces séquences pour
-   l'éditer juste assez qu'elle franchisse la règle d'unicité du validateur
-   (Jaccard 5-mer < 0,90 contre le top 50, et les seuils d'identité de CDR du
-   filtre). La question n'est plus « notre générateur peut-il faire mieux » mais
-   **« combien de score survit à l'édition minimale qui rend une séquence
-   d'archive soumettable »**. Le §77 a posé cette question en partant de 0,178,
-   c'est-à-dire du mauvais bout ; elle n'a jamais été posée en partant de 0,78.
-   C'est le prochain lot à construire, avec un verdict écrit avant.
-4. **L'axe permutation, qui reste ouvert mais s'est déplacé.** Le §90 a trouvé que la
-   permutation de l'intérieur du CDR3 est une source de variance **gratuite**
-   (aucune requête pour produire le candidat), réelle (écart-type 0,060 contre
-   un bruit de mesure de 0,006), sans direction (moyenne signée −0,004), qui
-   préserve la couche 1 et laisse le Jaccard à 0,80. Le record de la cible
-   (0,4457 sur 311 séquences) est une permutation d'un donneur à 0,2551. Sur un
-   objectif aussi tassé, une variance gratuite est ce que consomme une
-   recherche par meilleur-de-k. **Ce qui n'est pas fait, et qui décide :
-   comparer à budget GPU égal**, dans un seul run, k permutations d'un donneur
-   contre k candidats neufs du générateur habituel, verdict écrit avant. Sans
-   cette comparaison, on ne sait pas si la permutation vaut mieux que
-   simplement tirer k candidats de plus — et c'est la seule question qui
-   compte. Ne pas rebâtir le lot du §90 : son bras haut est impossible à poser
-   sur cette cible. **Et depuis le §92, ses donneurs sont le mauvais vivier** :
-   le lot `inputs/kaggle_equalbudget.csv` est construit et valide pour la
-   question qu'il pose, mais il permute des séquences à 0,26-0,39 alors que
-   l'archive en offre à 0,787. Le repointer sur des donneurs d'archive avant de
-   payer ses 56 requêtes.
-5. **La question stratégique, qui n'est pas technique.** Le dépôt n'a jamais
-   soumis. Les validateurs notent gratuitement et exactement ce qu'on leur
-   envoie, là où Kaggle ne donne que des approximations payantes — mais soumettre
-   engage du TAO, ce que la règle du dépôt interdit pendant la recherche.
-   **C'est une décision pour le propriétaire du dépôt, pas pour un agent.**
-6. **Le GPU, si la question revient.** Une époque dure 72 min, donc 2× T4
-   n'évaluent qu'une trentaine de candidats dedans : avec Kaggle on ne peut pas
-   *concourir*, seulement rejouer des époques passées, puisqu'on ne commande pas
-   quand la session démarre. Passer de 30 à 300 candidats interrogés vaut
-   +0,017 d'iiptm, soit 1,2 fois l'écart typique entre rivaux ; de 30 à 3 000,
-   +0,030, soit 2,2 fois. Le rendement est logarithmique. Et il faut en plus
-   ~7 h par semaine pour le substitut de la nouvelle cible.
+3. **Fait : le générateur archive-edit.** Le vivier de donneurs est désormais
+   l'archive publique (4 317 séquences conformes, médiane 0,724, max 0,787).
+   `ArchiveEditGenerator` dans `nova_lab/cdr3_generators.py` prend une séquence
+   entière de l'archive, permute l'intérieur du CDR3 (positions 3:-j_tail), et
+   diversifie CDR1/CDR2 quand le CDR3 est trop court pour produire assez de
+   mismatches. `propose_from_archive()` dans `scripts/propose_nanobody.py`
+   orchestre le tout. `--strategy archive_edit` dans `scripts/mine.py` l'active.
+   **Premiers résultats live (1er décembre 2026, 3 epochs, UID 48) :**
+
+   | Epoch | CDR3 | Valides | BoltzGen scorés | Best iiptm | Soumis |
+   |-------|------|---------|-----------------|------------|--------|
+   | 26673 | 10 | 45 % (2270/5000) | 2 | 0,632 | ✓ |
+   | 26674 | 20 | 100 % (5000/5000) | 15 | 0,634 | ✓ |
+   | 26675 | 5 | 37 % (1835/5000) | 4 | 0,258 | ✓ |
+
+   Les iiptm (0,26-0,63) sont au-dessus du plafond de l'ancien générateur
+   chimeric (0,446) mais en dessous de la médiane archive (0,724). La
+   permutation de CDR3 dégrade le score. Les CDR3 courts (5) ne lient pas.
+   Les résultats du validateur ne sont pas encore disponibles.
+
+4. **L'axe CDR1/CDR2 diversification, qui pose problème.** Sur CDR3 court (≤10),
+   la diversification CDR1/CDR2 est nécessaire pour passer la règle d'unicité
+   (< 95 % whole-sequence identity), mais elle dégrade la V identity : 55 % des
+   candidats rejetés pour V identity < 82 % à CDR3=10. Idéalement les mutations
+   devraient cibler les positions CDR qui n'affectent pas le calcul d'identité
+   V germinale. C'est l'axe d'amélioration le plus clair.
+
+5. **Attendre les résultats du validateur.** Les 3 soumissions sont on chain.
+   Quand les reveals auront lieu, on saura : (a) si les séquences passent les
+   couches 1-3 du validateur, (b) quel iiptm le validateur mesure, (c) si on
+   est compétitif face aux autres mineurs. **5-10 résultats suffisent pour
+   calibrer**, 15-20 pour comparer nos scores locaux aux leurs, 50+ pour
+   entraîner un surrogate iiptm.
+
+6. **Le GPU, confirmé par l'expérience.** 2×RTX4090 sur Lium ($0,88/h) scorent
+   ~15 candidats par epoch en 4,5 min chacun (BoltzGen). Le pipeline complet
+   (propose → PSH 3-fold → archive → developability → BoltzGen → submit) tient
+   en 10-21 min selon la longueur de CDR3, largement dans le budget de 68 min
+   d'une epoch. `docs/LIUM_DEPLOY.md` documente le déploiement complet avec
+   tous les pièges rencontrés.
 
 ---
 
@@ -378,10 +381,12 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 
 | fichier | rôle |
 |---|---|
-| `docs/FINDINGS.md` | le journal, 87 sections, chronologique |
-| `docs/DEPLOY.md` | remonter l'environnement, secrets |
+| `docs/FINDINGS.md` | le journal, 92 sections, chronologique |
+| `docs/DEPLOY.md` | remonter l'environnement local, secrets |
+| `docs/LIUM_DEPLOY.md` | déployer sur un pod Lium GPU (2×RTX4090), pièges documentés |
 | `nova_lab/config.py` | cible, structure, site, seuils ; `PREVIOUS_NANOBODY` garde l'ancienne |
 | `nova_lab/provenance.py` | **contre quelle cible chaque fichier de `results/` a été noté** ; `assert_current_target` avant tout lot |
+| `nova_lab/cdr3_generators.py` | générateurs CDR3 : `ChimericGenerator`, `ArchiveEditGenerator` |
 | `nova_lab/nanobodies.py` | couche 1 (`check_sequence`), régions, germinal, `is_vhh` |
 | `nova_lab/structures.py` | lecture mmCIF, deux numérotations, contacts |
 | `scripts/nativeness.py` | exécute le **vrai** filtre du validateur ; `available()` d'abord |
