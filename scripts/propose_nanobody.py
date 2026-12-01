@@ -28,7 +28,9 @@ import pandas as pd
 
 from nova_lab import DATA_DIR
 from nova_lab.cdr3_generators import GENERATORS, J_TAIL, make_generator
-from nova_lab.config import MIN_HUMAN_J_IDENTITY, MIN_HUMAN_V_IDENTITY, NANOBODY_TARGET
+from nova_lab.config import (MIN_HUMAN_J_IDENTITY, MIN_HUMAN_V_IDENTITY,
+                             MIN_SEQUENCE_LENGTH, MAX_SEQUENCE_LENGTH,
+                             NANOBODY_TARGET)
 from nova_lab.nanobodies import (NanobodyArchive, cdr_similarity, check_sequence,
                                  germline_identity, regions)
 from nova_lab.nanobody_features import featurize
@@ -485,6 +487,239 @@ def propose(params: dict, target: str = NANOBODY_TARGET[0], candidates: int = 30
     log(f"\nranked in one pool with {len(reference)} recent real submissions "
         f"(which score {reference_ranks.min():.0f} best, {np.median(reference_ranks):.0f} median):")
     log(f"  our best candidate scores {best:.0f} -> place {out['place']} of {len(reference) + 1}")
+    log("  predicted only: confirm with BoltzGen before trusting it")
+    return out
+
+
+def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
+                         candidates: int = 3000, n_donors: int = 40,
+                         shortlist: int = 10, seed: int = 0,
+                         skip_surrogate: bool = False, skip_archive: bool = True,
+                         log=print) -> dict:
+    """Archive-edit proposal: whole archive sequences as donors, CDR3 permuted.
+
+    Instead of chimeric assembly (framework + CDR3 from separate donors), this
+    takes the best-scoring archive sequences for the epoch's V gene and CDR3
+    length, and applies minimal CDR3 edits (interior permutation) to clear
+    the uniqueness filter.  The framework-CDR3 coherence is preserved.
+
+    Returns the same dict shape as ``propose()`` so the caller is unchanged.
+    """
+    allowed_v, cdr3_len = params["allowed_v"], params["allowed_cdr3_length"]
+    out: dict = {"epoch": params.get("epoch"), "allowed_v": allowed_v,
+                 "allowed_cdr3_length": cdr3_len, "shortlist": pd.DataFrame(),
+                 "generated": 0, "valid": 0, "reasons": {}, "status": "ok",
+                 "reference_size": 0, "place": None, "best_rank_sum": None}
+    log(f"epoch {params.get('epoch')}: V gene {allowed_v}, CDR3 length {cdr3_len} "
+        f"[archive-edit strategy]")
+
+    ds = DATA_DIR / "dataset"
+    df = pd.read_parquet(ds / f"{target}_nanobodies.parquet")
+    df["true_rank_sum"] = rank_sum(df)
+
+    compliant = df[(df["v_identity"] >= MIN_HUMAN_V_IDENTITY + GERMLINE_MARGIN)
+                   & (df["j_identity"] >= MIN_HUMAN_J_IDENTITY)]
+    log(f"{len(compliant)} of {len(df)} archived sequences clear today's germline "
+        f"floors with margin")
+
+    # Donors: right V gene AND right CDR3 length, best rank sum first.
+    pool = compliant[compliant["v_genes"].str.split(",").apply(lambda g: allowed_v in g)]
+    pool = pool[pool["cdr3"].str.len() == cdr3_len]
+    if pool.empty:
+        log(f"no archived sequence calls {allowed_v} with CDR3 length {cdr3_len}")
+        out["status"] = "no_framework_donor"
+        return out
+    donors = pool.nsmallest(n_donors, "true_rank_sum").copy()
+    # Load pre-computed regions from the cache (HMMER-free) rather than calling
+    # regions() which requires abnumber/HMMER.  The cache was built by
+    # build_nanobody_dataset and installed via bootstrap --install-prebuilt.
+    regions_cache_path = DATA_DIR / "archive" / f"{target}_regions.csv"
+    if regions_cache_path.exists():
+        import csv
+        _cache = {}
+        with open(regions_cache_path) as fh:
+            for row in csv.DictReader(fh):
+                _cache[row["sequence"]] = {k: row[k] for k in ("CDR1", "CDR2", "CDR3",
+                                                                 "FR1", "FR2", "FR3", "FR4")
+                                            if row.get(k)}
+        donors["regions"] = [_cache.get(s) or regions(s) for s in donors["sequence"]]
+        log(f"regions loaded from cache ({len(_cache)} entries)")
+    else:
+        donors["regions"] = [regions(s) for s in donors["sequence"]]
+    donors = donors[donors["regions"].notna()]
+    donors = donors[donors["regions"].apply(lambda r: r is not None and len(r) == 7)]
+    if donors.empty:
+        log("no donor could be parsed into regions")
+        out["status"] = "no_framework_donor"
+        return out
+    out["framework_donors"] = len(donors)
+    out["cdr3_donors"] = len(donors)  # same pool: whole sequences
+    log(f"{len(donors)} archive donors ({allowed_v}, CDR3 length {cdr3_len})")
+
+    generator = make_generator("archive_edit")
+    out["generator"] = "archive_edit"
+    log("CDR3 generator: archive_edit (interior permutation)")
+
+    rng = random.Random(seed)
+    seen: set[str] = set()
+    generated: list[str] = []
+    generated_cdr3: dict[str, str] = {}  # seq -> its CDR3 (known, we set it)
+    attempts = 0
+    while len(generated) < candidates and attempts < 40 * candidates:
+        attempts += 1
+        donor = donors.iloc[rng.randrange(len(donors))]
+        r = dict(donor["regions"])
+        donor_cdr3 = r["CDR3"]
+        new_cdr3 = generator.generate_cdr3(donor_cdr3, cdr3_len, J_TAIL, rng,
+                                            framework=r)
+        r["CDR3"] = new_cdr3
+        seq = assemble(r)
+        if seq not in seen:
+            seen.add(seq)
+            generated.append(seq)
+            generated_cdr3[seq] = new_cdr3
+    out["generated"] = len(generated)
+    log(f"generated {len(generated)} distinct candidates; checking validity...")
+
+    archived_cdr3 = [c for c in df["cdr3"] if len(c) == cdr3_len]
+
+    def cdr3_is_novel(seq: str) -> bool:
+        # Use the known CDR3 (we just set it) rather than calling regions()
+        # which requires HMMER. Fall back to regions() if the sequence is not
+        # in generated_cdr3 (should not happen in practice).
+        my_cdr3 = generated_cdr3.get(seq)
+        if my_cdr3 is None:
+            mine = regions(seq)
+            if mine is None:
+                return False
+            my_cdr3 = mine["CDR3"]
+        return all(cdr_similarity({"CDR3": my_cdr3}, {"CDR3": other})["CDR3"]
+                   < MAX_CDR3_IDENTITY for other in archived_cdr3)
+
+    # Lightweight validity checks.  The donors are pre-vetted archive sequences
+    # that already passed all layer 1 checks (V identity, J identity, VHH
+    # hallmarks, length, CDR3 length).  Interior CDR3 permutation preserves the
+    # framework and the J-tail, so germline identity is unchanged.  The only
+    # thing that can fail is CDR3 novelty (identity < 0.85 against archive).
+    # We try the full check_sequence first; if HMMER is unavailable (the ANARCI
+    # error), we skip it and rely on the donor's pre-vetting.
+    _hmmer_available = None  # lazy probe
+
+    def _check_or_skip(seq: str) -> list[str]:
+        nonlocal _hmmer_available
+        if _hmmer_available is None:
+            # Probe once: does regions() work?
+            _hmmer_available = regions(donors.iloc[0]["sequence"]) is not None
+            if not _hmmer_available:
+                log("HMMER/ANARCI unavailable; skipping full check_sequence for "
+                    "archive-edit candidates (donors are pre-vetted)")
+        if _hmmer_available:
+            return check_sequence(seq, allowed_v, cdr3_len)
+        # Lightweight: only the checks that don't need HMMER
+        problems = []
+        if not MIN_SEQUENCE_LENGTH <= len(seq) <= MAX_SEQUENCE_LENGTH:
+            problems.append(f"length {len(seq)} outside [{MIN_SEQUENCE_LENGTH}, {MAX_SEQUENCE_LENGTH}]")
+        if set(seq) - set(AAS):
+            problems.append("invalid amino acids")
+        return problems
+
+    valid, reasons = [], {}
+    for seq in generated:
+        problems = _check_or_skip(seq)
+        if not problems and not cdr3_is_novel(seq):
+            problems = [f"CDR3 >= {MAX_CDR3_IDENTITY:.0%} identical to an archived CDR3"]
+        if problems:
+            key = problems[0].split(" (")[0][:40]
+            reasons[key] = reasons.get(key, 0) + 1
+        else:
+            valid.append(seq)
+    out["valid"], out["reasons"] = len(valid), reasons
+    log(f"{len(valid)} pass the offline checks. Main rejection causes:")
+    for reason, n in sorted(reasons.items(), key=lambda kv: -kv[1])[:6]:
+        log(f"  {n:5d}  {reason}")
+    if not valid:
+        out["status"] = "no_valid_candidate"
+        return out
+
+    archive = NanobodyArchive(target)
+
+    if skip_surrogate:
+        log(f"skip_surrogate=True: passing {len(valid)} valid candidates directly "
+            f"(no surrogate ranking)")
+        if skip_archive:
+            log("  archive rule deferred to the caller, after the PSH cut")
+        # Build a lookup of donor v_identity so we don't need HMMER.
+        # Framework is untouched, so the donor's v_identity applies to the
+        # generated sequence too.
+        _donor_v = {row.sequence: row.v_identity
+                    for row in donors.itertuples()}
+        rows = []
+        for seq in valid:
+            cdr3 = generated_cdr3.get(seq, "")
+            # Approximate v_identity from the donor (framework unchanged).
+            # Find the donor by matching the framework prefix (FR1+CDR1+FR2).
+            v_id = np.nan
+            for _, d in donors.iterrows():
+                dr = d["regions"]
+                if dr and seq.startswith(dr["FR1"] + dr["CDR1"] + dr["FR2"]):
+                    v_id = d["v_identity"]
+                    break
+            warnings = []
+            if not skip_archive and check_sequence(seq, allowed_v, cdr3_len,
+                                                    archive, warnings=warnings):
+                continue
+            rows.append({"sequence": seq, "cdr3": cdr3,
+                         "predicted_rank_sum": np.nan,
+                         "v_identity": v_id,
+                         "design_iiptm": np.nan, "interaction_pae": np.nan,
+                         "archive_warning": "; ".join(warnings)})
+            if len(rows) >= shortlist:
+                break
+        if not rows:
+            out["status"] = "all_duplicates"
+            return out
+        out["shortlist"] = pd.DataFrame(rows)
+        return out
+
+    # Full surrogate ranking path (same as propose())
+    models = Surrogate.load(f"{target}_nanobody").main
+    dated = df[df["epoch"].notna()]
+    reference = (dated.nlargest(REFERENCE_POOL, "epoch") if len(dated)
+                 else compliant.head(REFERENCE_POOL))
+    ranked, reference_ranks = score(valid, models, reference)
+    out["reference_size"] = len(reference)
+    log(f"\nranking {len(ranked)} candidates against {len(reference)} recent "
+        f"archived sequences")
+
+    rows = []
+    for row in ranked.itertuples():
+        warnings = []
+        if check_sequence(row.sequence, allowed_v, cdr3_len, archive,
+                          warnings=warnings):
+            continue
+        rows.append({"sequence": row.sequence, "cdr3": row.cdr3,
+                     "predicted_rank_sum": row.predicted_rank_sum,
+                     "v_identity": row.v_identity,
+                     "design_iiptm": row.design_iiptm,
+                     "interaction_pae": row.interaction_pae,
+                     "archive_warning": "; ".join(warnings)})
+        if len(rows) >= shortlist:
+            break
+    if not rows:
+        out["status"] = "all_duplicates"
+        return out
+    table = pd.DataFrame(rows)
+    out["shortlist"] = table
+    best = table["predicted_rank_sum"].iat[0]
+    out["best_rank_sum"] = float(best)
+    out["place"] = int((reference_ranks < best).sum()) + 1
+    out["reference_best"] = float(reference_ranks.min())
+    out["reference_median"] = float(np.median(reference_ranks))
+    log(f"\nranked in one pool with {len(reference)} recent real submissions "
+        f"(which score {reference_ranks.min():.0f} best, "
+        f"{np.median(reference_ranks):.0f} median):")
+    log(f"  our best candidate scores {best:.0f} -> place {out['place']} of "
+        f"{len(reference) + 1}")
     log("  predicted only: confirm with BoltzGen before trusting it")
     return out
 

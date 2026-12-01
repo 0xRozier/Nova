@@ -654,7 +654,7 @@ def refresh_donor_pool(target: str, epochs: list[int], seconds_left: float,
 
 def mine_epoch(st, args, params: dict) -> dict:
     """One epoch, start to finish. Returns the journal entry."""
-    from scripts.propose_nanobody import propose
+    from scripts.propose_nanobody import propose, propose_from_archive
 
     epoch = params["epoch"]
     end_block = (epoch + 1) * EPOCH_LENGTH
@@ -665,7 +665,7 @@ def mine_epoch(st, args, params: dict) -> dict:
     timings = {}
     entry = {"epoch": epoch, "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "allowed_v": params["allowed_v"], "allowed_cdr3_length": params["allowed_cdr3_length"],
-             "live": bool(args.live), "submitted": False}
+             "live": bool(args.live), "submitted": False, "strategy": args.strategy}
 
     def _stamp(entry):
         """Always persist timing before returning the journal entry."""
@@ -753,12 +753,20 @@ def mine_epoch(st, args, params: dict) -> dict:
             f"about 66 min, so the run may not finish")
 
     with timed("propose", timings):
-        result = propose(params, args.target, candidates=args.candidates,
-                         n_donors=args.donors, n_cdr3=args.cdr3_pool,
-                         shortlist=max(psh_pool, args.shortlist or SHORTLIST_CAP),
-                         seed=args.seed + epoch,
-                         generator_name=args.generator, skip_surrogate=True,
-                         skip_archive=True, log=log)
+        if args.strategy == "archive_edit":
+            result = propose_from_archive(
+                params, args.target, candidates=args.candidates,
+                n_donors=args.donors,
+                shortlist=max(psh_pool, args.shortlist or SHORTLIST_CAP),
+                seed=args.seed + epoch,
+                skip_surrogate=True, skip_archive=True, log=log)
+        else:
+            result = propose(params, args.target, candidates=args.candidates,
+                             n_donors=args.donors, n_cdr3=args.cdr3_pool,
+                             shortlist=max(psh_pool, args.shortlist or SHORTLIST_CAP),
+                             seed=args.seed + epoch,
+                             generator_name=args.generator, skip_surrogate=True,
+                             skip_archive=True, log=log)
     shortlist = result["shortlist"]
     entry.update({"generated": result["generated"], "valid": result["valid"],
                   "status": result["status"]})
@@ -952,6 +960,11 @@ def main():
                              "many epochs (40 ~= 2 days)")
     parser.add_argument("--generator", choices=sorted(GENERATORS), default="pssm",
                         help="CDR3 generation strategy (default: pssm)")
+    parser.add_argument("--strategy", choices=["archive_edit", "chimeric"],
+                        default="archive_edit",
+                        help="proposal strategy: archive_edit takes whole archive "
+                             "sequences and permutes CDR3; chimeric is the old "
+                             "framework+CDR3 assembly (default: archive_edit)")
     args = parser.parse_args()
 
     import bittensor as bt
