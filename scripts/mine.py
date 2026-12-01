@@ -973,7 +973,8 @@ def main():
     args.wallet_obj = None
     args.hotkey_ss58 = None
     if args.wallet:
-        args.wallet_obj = bt.wallet(name=args.wallet, hotkey=args.hotkey)
+        _Wallet = getattr(bt, "Wallet", None) or bt.wallet
+        args.wallet_obj = _Wallet(name=args.wallet, hotkey=args.hotkey)
         args.hotkey_ss58 = args.wallet_obj.hotkey.ss58_address
     elif args.live:
         sys.exit("--live needs --wallet")
