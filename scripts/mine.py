@@ -737,6 +737,16 @@ def mine_epoch(st, args, params: dict) -> dict:
         log(f"donor pool is {stale} epochs behind ({stale * 72 / 60 / 24:.1f} days)")
 
     cdr3_len = params["allowed_cdr3_length"]
+    v_gene = params["allowed_v"]
+
+    from nova_lab import lineage
+    lineage_parent = lineage.best_for(v_gene, cdr3_len)
+    if lineage_parent:
+        log(f"lineage parent: design_iiptm {lineage_parent['design_iiptm']:.3f} "
+            f"from epoch {lineage_parent.get('epoch', '?')}")
+    else:
+        log("lineage: no previous best for this niche")
+
     # Size the PSH pool to the length's measured pass rate rather than to a
     # fixed number. Long CDR3 is the hard case -- 15% under 89 at length 18
     # against 75% at length 8 -- and it is also where we rank best, six wins in
@@ -759,7 +769,8 @@ def mine_epoch(st, args, params: dict) -> dict:
                 n_donors=args.donors,
                 shortlist=max(psh_pool, args.shortlist or SHORTLIST_CAP),
                 seed=args.seed + epoch,
-                skip_surrogate=True, skip_archive=True, log=log)
+                skip_surrogate=True, skip_archive=True,
+                lineage_parent=lineage_parent, log=log)
         else:
             result = propose(params, args.target, candidates=args.candidates,
                              n_donors=args.donors, n_cdr3=args.cdr3_pool,
@@ -856,6 +867,23 @@ def mine_epoch(st, args, params: dict) -> dict:
     entry["boltzgen_best_rank_sum"] = float(ranked["rank_sum"].iat[0])
     entry["sequence"] = best
     entry["cdr3"] = shortlist.set_index("sequence")["cdr3"].get(best, "")
+
+    # Update the lineage ledger if this epoch's best improves on the niche.
+    best_iiptm = float(ranked["design_iiptm"].iat[0]) if "design_iiptm" in ranked.columns else None
+    if best_iiptm is not None:
+        wrote = lineage.update(v_gene, cdr3_len, epoch, best,
+                               entry["cdr3"], best_iiptm)
+        parent_iiptm = lineage_parent["design_iiptm"] if lineage_parent else None
+        if wrote and parent_iiptm is not None:
+            delta = best_iiptm - parent_iiptm
+            log(f"lineage updated: {best_iiptm:.3f} (delta {delta:+.3f} vs parent {parent_iiptm:.3f})")
+        elif wrote:
+            log(f"lineage updated: {best_iiptm:.3f} (first entry for this niche)")
+        else:
+            log(f"lineage not updated: {best_iiptm:.3f} <= parent {parent_iiptm:.3f}"
+                if parent_iiptm is not None else
+                f"lineage not updated: {best_iiptm:.3f}")
+    entry["lineage_parent_used"] = result.get("lineage_parent_used", False)
 
     uid = st.get_uid_for_hotkey_on_subnet(args.hotkey_ss58, args.netuid) if args.hotkey_ss58 else args.uid
     if uid is None:

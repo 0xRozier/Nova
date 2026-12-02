@@ -226,3 +226,32 @@ class TestCdr3TooShort:
     def test_cdr3_8_has_one_interior(self):
         interior = 8 - 3 - J_TAIL
         assert interior == 1, "CDR3 8 has 1 mutable position"
+
+
+# ---------------------------------------------------------------------------
+# Tests for lineage parent injection in propose_from_archive
+# ---------------------------------------------------------------------------
+
+class TestLineageBias:
+    """The lineage_parent parameter surfaces in the output dict."""
+
+    def test_lineage_parent_used_key_present_without_parent(self):
+        """lineage_parent_used is False when no parent is passed."""
+        from scripts.propose_nanobody import propose_from_archive
+        # Minimal params that will hit "no_framework_donor" quickly.
+        params = {"epoch": 99999, "allowed_v": "IGHV_FAKE", "allowed_cdr3_length": 18}
+        result = propose_from_archive(params, candidates=1, n_donors=1,
+                                      shortlist=1, log=lambda *a: None)
+        assert "lineage_parent_used" in result
+        assert result["lineage_parent_used"] is False
+
+    def test_lineage_parent_used_key_present_with_parent(self):
+        """lineage_parent_used is in the output when a parent is passed,
+        even if the epoch fails for other reasons."""
+        from scripts.propose_nanobody import propose_from_archive
+        params = {"epoch": 99999, "allowed_v": "IGHV_FAKE", "allowed_cdr3_length": 18}
+        parent = {"sequence": "EVQLVESGGGLVQAGG", "design_iiptm": 0.7, "epoch": 99998}
+        result = propose_from_archive(params, candidates=1, n_donors=1,
+                                      shortlist=1, lineage_parent=parent,
+                                      log=lambda *a: None)
+        assert "lineage_parent_used" in result

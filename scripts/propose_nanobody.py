@@ -496,6 +496,7 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
                          candidates: int = 3000, n_donors: int = 40,
                          shortlist: int = 10, seed: int = 0,
                          skip_surrogate: bool = False, skip_archive: bool = True,
+                         lineage_parent: dict | None = None,
                          log=print) -> dict:
     """Archive-edit proposal: whole archive sequences as donors, CDR3 permuted.
 
@@ -510,7 +511,8 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
     out: dict = {"epoch": params.get("epoch"), "allowed_v": allowed_v,
                  "allowed_cdr3_length": cdr3_len, "shortlist": pd.DataFrame(),
                  "generated": 0, "valid": 0, "reasons": {}, "status": "ok",
-                 "reference_size": 0, "place": None, "best_rank_sum": None}
+                 "reference_size": 0, "place": None, "best_rank_sum": None,
+                 "lineage_parent_used": False}
     log(f"epoch {params.get('epoch')}: V gene {allowed_v}, CDR3 length {cdr3_len} "
         f"[archive-edit strategy]")
 
@@ -553,6 +555,38 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
         log("no donor could be parsed into regions")
         out["status"] = "no_framework_donor"
         return out
+
+    # Inject lineage parent as the first donor if it is not already present.
+    lineage_idx = None
+    if lineage_parent is not None:
+        parent_seq = lineage_parent.get("sequence", "")
+        if parent_seq and parent_seq not in set(donors["sequence"]):
+            parent_regions = (_cache.get(parent_seq) if regions_cache_path.exists()
+                              else None) or regions(parent_seq)
+            if parent_regions and len(parent_regions) == 7:
+                parent_row = {
+                    "sequence": parent_seq,
+                    "regions": parent_regions,
+                    "v_identity": 99.0,  # placeholder; parent is pre-vetted
+                    "true_rank_sum": 0.0,
+                }
+                donors = pd.concat([pd.DataFrame([parent_row]), donors],
+                                   ignore_index=True)
+                lineage_idx = 0
+                out["lineage_parent_used"] = True
+                log(f"lineage parent injected (design_iiptm "
+                    f"{lineage_parent.get('design_iiptm', '?'):.3f} from epoch "
+                    f"{lineage_parent.get('epoch', '?')})")
+            else:
+                log("lineage parent could not be parsed into regions; skipping")
+        elif parent_seq:
+            # Parent is already in the donor pool; mark its index.
+            match = donors.index[donors["sequence"] == parent_seq]
+            if len(match):
+                lineage_idx = list(range(len(donors)))[list(donors.index).index(match[0])]
+                out["lineage_parent_used"] = True
+                log(f"lineage parent already in donor pool at position {lineage_idx}")
+
     out["framework_donors"] = len(donors)
     out["cdr3_donors"] = len(donors)  # same pool: whole sequences
     log(f"{len(donors)} archive donors ({allowed_v}, CDR3 length {cdr3_len})")
@@ -626,10 +660,17 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
             log(f"  dropped {n_dropped} infeasible donor(s) "
                 f"(CDR3 interior={cdr3_interior}, v_budget too low)")
 
+    # Bias the draw towards the lineage parent when available and feasible.
+    LINEAGE_DRAW_FRACTION = 0.70  # 70% parent, 30% archive pool
+    lineage_feasible = lineage_idx is not None and lineage_idx in feasible_indices
+
     attempts = 0
     while len(generated) < candidates and attempts < 40 * candidates:
         attempts += 1
-        idx = rng.choice(feasible_indices)
+        if lineage_feasible and rng.random() < LINEAGE_DRAW_FRACTION:
+            idx = lineage_idx
+        else:
+            idx = rng.choice(feasible_indices)
         donor = donors.iloc[idx]
         target_mismatches = donor_targets[idx]
         r = dict(donor["regions"])
