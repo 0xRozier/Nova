@@ -1,9 +1,9 @@
 """Tests for the archive-edit CDR3 generator and propose_from_archive.
 
 The archive-edit strategy takes a whole archive sequence as the donor and
-shuffles the interior of its CDR3, preserving the V-encoded head ([:3]) and
-J-encoded tail ([-j_tail:]). It falls back to point mutations when the CDR3
-is too short to permute (interior < 3 residues).
+applies minimal conservative point mutations to the interior of its CDR3
+(positions 3:-j_tail), preserving the V-encoded head and J-encoded tail.
+Mutations use physicochemically similar amino acids (BLOSUM62 neighbours).
 
     python -m pytest tests/test_archive_edit_generator.py -v
 """
@@ -11,7 +11,8 @@ import random
 
 import pytest
 
-from nova_lab.cdr3_generators import AAS, ArchiveEditGenerator, make_generator
+from nova_lab.cdr3_generators import (AAS, SIMILAR_AA, ArchiveEditGenerator,
+                                       _conservative_sub, make_generator)
 
 # A realistic 18-residue CDR3: greasy interior, J-tail GFDY
 DONOR = "ARVVLLIIFFWWYYSSGFDY"
@@ -35,12 +36,7 @@ def test_length_is_exact(length):
 
 @pytest.mark.parametrize("length", [10, 11, 14, 18])
 def test_head_preserved(length):
-    """The first 3 residues (V-encoded) are never touched on the permutation path.
-
-    Only tested for lengths where interior >= 3 (length >= 10 with j_tail=4).
-    The fallback (point mutations) can touch any mutable position, same as
-    ChimericGenerator.
-    """
+    """The first 3 residues (V-encoded) are never touched."""
     gen = ArchiveEditGenerator()
     rng = random.Random(7)
     donor = DONOR[:length].ljust(length, "G")
@@ -63,26 +59,8 @@ def test_j_tail_preserved(length):
 
 
 @pytest.mark.parametrize("length", [10, 14, 18])
-def test_permutation_preserves_amino_acid_composition(length):
-    """Interior permutation: the sorted amino acids of the interior are the same."""
-    gen = ArchiveEditGenerator()
-    rng = random.Random(99)
-    donor = DONOR[:length].ljust(length, "G")
-    interior_start = 3
-    interior_end = length - J_TAIL
-    if interior_end - interior_start < 3:
-        pytest.skip("interior too short for permutation path")
-    original_interior = sorted(donor[interior_start:interior_end])
-    for _ in range(30):
-        out = gen.generate_cdr3(donor, length, J_TAIL, rng)
-        permuted_interior = sorted(out[interior_start:interior_end])
-        assert permuted_interior == original_interior, (
-            f"composition changed: {original_interior} -> {permuted_interior}")
-
-
-@pytest.mark.parametrize("length", [10, 14, 18])
 def test_output_differs_from_input(length):
-    """The permuted CDR3 is not identical to the donor."""
+    """The mutated CDR3 is not identical to the donor."""
     gen = ArchiveEditGenerator()
     rng = random.Random(0)
     donor = DONOR[:length].ljust(length, "G")
@@ -94,22 +72,63 @@ def test_output_differs_from_input(length):
     assert different > 0, "every output was identical to the donor"
 
 
-def test_fallback_to_point_mutations_for_short_cdr3():
-    """CDR3 < 9 residues has interior < 3: falls back to point mutations."""
+@pytest.mark.parametrize("length", [10, 14, 18])
+def test_minimum_mutation_count(length):
+    """The number of mutations meets the CDR3 identity < 0.85 requirement."""
     gen = ArchiveEditGenerator()
-    rng = random.Random(5)
-    # 8-residue CDR3: head=3, tail=4 -> interior=1, too short to permute
-    donor = "ARGSSFDY"
-    length = 8
-    different = 0
+    rng = random.Random(42)
+    donor = DONOR[:length].ljust(length, "G")
+    expected_min = max(2, int(length * 0.15) + 1)
     for _ in range(30):
         out = gen.generate_cdr3(donor, length, J_TAIL, rng)
-        assert len(out) == length
-        # Point mutations may change composition (not just permutation)
-        if sorted(out[:4]) != sorted(donor[:4]):
-            different += 1
-    # At least some should have mutated (point mutations with 2-4 changes)
-    assert different > 0, "fallback mutations never changed the mutable region"
+        n_changes = sum(a != b for a, b in zip(donor, out))
+        assert n_changes >= expected_min, (
+            f"only {n_changes} mutations for length {length}, "
+            f"expected >= {expected_min}")
+        # CDR3 identity must be < 0.85
+        identity = sum(a == b for a, b in zip(donor, out)) / length
+        assert identity < 0.85, f"CDR3 identity {identity:.2f} >= 0.85"
+
+
+def test_conservative_substitutions_are_similar():
+    """_conservative_sub returns a physicochemically similar amino acid."""
+    rng = random.Random(99)
+    for aa in AAS:
+        for _ in range(10):
+            sub = _conservative_sub(aa, rng)
+            assert sub != aa or aa not in SIMILAR_AA, (
+                f"conservative sub returned the same AA: {aa}")
+            assert sub in AAS, f"invalid amino acid: {sub}"
+            if aa in SIMILAR_AA:
+                assert sub in SIMILAR_AA[aa], (
+                    f"{sub} not in SIMILAR_AA[{aa}] = {SIMILAR_AA[aa]}")
+
+
+def test_mutations_use_conservative_substitutions():
+    """Mutated positions use physicochemically similar amino acids."""
+    gen = ArchiveEditGenerator()
+    rng = random.Random(13)
+    donor = "ARVVLLIIFFWWYYSSGFDY"  # length 20
+    length = 20
+    for _ in range(30):
+        out = gen.generate_cdr3(donor, length, J_TAIL, rng)
+        for i in range(3, length - J_TAIL):
+            if out[i] != donor[i]:
+                # The substitution should be in the SIMILAR_AA list
+                assert out[i] in SIMILAR_AA.get(donor[i], list(AAS)), (
+                    f"position {i}: {donor[i]} -> {out[i]} not conservative")
+
+
+def test_fallback_for_short_cdr3():
+    """CDR3 with no mutable interior returns the padded donor unchanged."""
+    gen = ArchiveEditGenerator()
+    rng = random.Random(5)
+    # 7-residue CDR3: head=3, tail=4 -> interior=0, no room to mutate
+    donor = "ARGSFDY"
+    length = 7
+    out = gen.generate_cdr3(donor, length, J_TAIL, rng)
+    assert len(out) == length
+    assert out == donor  # no mutable positions
 
 
 def test_all_outputs_are_valid_amino_acids():

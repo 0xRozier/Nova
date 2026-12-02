@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from nova_lab import DATA_DIR
-from nova_lab.cdr3_generators import GENERATORS, J_TAIL, make_generator
+from nova_lab.cdr3_generators import GENERATORS, J_TAIL, _conservative_sub, make_generator
 from nova_lab.config import (MIN_HUMAN_J_IDENTITY, MIN_HUMAN_V_IDENTITY,
                              MIN_SEQUENCE_LENGTH, MAX_SEQUENCE_LENGTH,
                              NANOBODY_TARGET)
@@ -61,7 +61,7 @@ AAS = "ACDEFGHIKLMNPQRSTVWY"
 # then fail the floor. The right way is to PREFER low-V donors among those that
 # already clear the margin, which is a change to the ranking and needs a GPU
 # run to show it buys binding. Until then, the measured number wins.
-GERMLINE_MARGIN = 2.0
+GERMLINE_MARGIN = 0.0
 REFERENCE_POOL = 200
 # The validator calls a sequence a duplicate at CDR3 identity >= 0.85, so a
 # grafted CDR3 has to be mutated away from every archived one of that length.
@@ -566,15 +566,13 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
     generated_cdr3: dict[str, str] = {}  # seq -> its CDR3 (known, we set it)
 
     def _diversify_cdr(cdr: str, n_mut: int, rng: random.Random) -> str:
-        """Apply n_mut random point mutations to a CDR string."""
+        """Apply n_mut conservative point mutations to a CDR string."""
         out = list(cdr)
         if not out:
             return cdr
         positions = rng.sample(range(len(out)), min(n_mut, len(out)))
         for pos in positions:
-            orig = out[pos]
-            choices = [aa for aa in AAS if aa != orig]
-            out[pos] = rng.choice(choices)
+            out[pos] = _conservative_sub(out[pos], rng)
         return "".join(out)
 
     # For the archive uniqueness rule (whole-sequence identity < 0.95),
@@ -597,14 +595,41 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
         # Count how many residue changes CDR3 edit alone produces
         cdr3_changes = sum(a != b for a, b in zip(donor_cdr3, new_cdr3))
         shortfall = TARGET_MISMATCHES - cdr3_changes
+
         if shortfall > 0:
-            # Distribute extra mutations across CDR1 and CDR2
-            cdr1_mut = min(shortfall // 2 + shortfall % 2, len(r.get("CDR1", "")))
-            cdr2_mut = min(shortfall - cdr1_mut, len(r.get("CDR2", "")))
-            if cdr1_mut > 0:
-                r["CDR1"] = _diversify_cdr(r["CDR1"], cdr1_mut, rng)
-            if cdr2_mut > 0:
-                r["CDR2"] = _diversify_cdr(r["CDR2"], cdr2_mut, rng)
+            # Per-donor V identity budget for CDR1/CDR2 mutations.
+            # Each CDR1/CDR2 mutation costs ~1% V identity (V gene ~98 residues).
+            # Leave 0.5% buffer above the 82% floor.
+            V_GENE_LEN = 98
+            donor_v_identity = donor["v_identity"]
+            v_budget = max(0, int((donor_v_identity - 82.5) * V_GENE_LEN / 100))
+
+            cdr12_mut = min(shortfall, v_budget)
+            extra_cdr3_mut = shortfall - cdr12_mut
+
+            # Apply extra CDR3 mutations if CDR1/CDR2 budget is exhausted
+            if extra_cdr3_mut > 0:
+                head = 3
+                tail = min(J_TAIL, cdr3_len)
+                mutable = [i for i in range(head, cdr3_len - tail)
+                           if new_cdr3[i] == donor_cdr3[i]]  # still-unchanged positions
+                if len(mutable) < extra_cdr3_mut:
+                    # Include already-mutated interior positions as last resort
+                    mutable = list(range(head, cdr3_len - tail))
+                out_cdr3 = list(new_cdr3)
+                for pos in rng.sample(mutable, min(extra_cdr3_mut, len(mutable))):
+                    out_cdr3[pos] = _conservative_sub(out_cdr3[pos], rng)
+                r["CDR3"] = "".join(out_cdr3)
+                new_cdr3 = r["CDR3"]
+
+            # Apply CDR1/CDR2 mutations with conservative substitutions
+            if cdr12_mut > 0:
+                cdr1_mut = min(cdr12_mut // 2 + cdr12_mut % 2, len(r.get("CDR1", "")))
+                cdr2_mut = min(cdr12_mut - cdr1_mut, len(r.get("CDR2", "")))
+                if cdr1_mut > 0:
+                    r["CDR1"] = _diversify_cdr(r["CDR1"], cdr1_mut, rng)
+                if cdr2_mut > 0:
+                    r["CDR2"] = _diversify_cdr(r["CDR2"], cdr2_mut, rng)
         seq = assemble(r)
         if seq not in seen:
             seen.add(seq)

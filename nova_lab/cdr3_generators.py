@@ -411,19 +411,43 @@ class IgLMGenerator:
 
 
 # ---------------------------------------------------------------------------
-# Archive edit: interior permutation from whole archive sequences
+# Conservative amino acid substitutions (BLOSUM62 positive-score neighbours)
+# ---------------------------------------------------------------------------
+
+SIMILAR_AA = {
+    'A': ['G', 'V', 'S'],      'R': ['K', 'H', 'Q'],
+    'N': ['D', 'S', 'Q'],      'D': ['N', 'E', 'Q'],
+    'C': ['S', 'A'],            'Q': ['E', 'N', 'K'],
+    'E': ['D', 'Q', 'N'],      'G': ['A', 'S'],
+    'H': ['R', 'Q', 'N'],      'I': ['V', 'L', 'M'],
+    'L': ['I', 'V', 'M'],      'K': ['R', 'Q', 'E'],
+    'M': ['L', 'I', 'V'],      'F': ['Y', 'W', 'L'],
+    'P': ['A', 'S'],            'S': ['T', 'A', 'N'],
+    'T': ['S', 'A', 'V'],      'W': ['F', 'Y'],
+    'Y': ['F', 'W', 'H'],      'V': ['I', 'L', 'A'],
+}
+
+
+def _conservative_sub(aa: str, rng: random.Random) -> str:
+    """Pick a physicochemically similar amino acid."""
+    choices = SIMILAR_AA.get(aa, [c for c in AAS if c != aa])
+    return rng.choice(choices)
+
+
+# ---------------------------------------------------------------------------
+# Archive edit: minimal point mutations from whole archive sequences
 # ---------------------------------------------------------------------------
 
 class ArchiveEditGenerator:
-    """CDR3 interior permutation from archive sequences.
+    """Minimal conservative point mutations on archive CDR3s.
 
-    Instead of chimeric assembly (framework from one donor + CDR3 from another),
-    this takes a whole archive sequence as the donor and shuffles the interior
-    of its CDR3 (positions 3:-j_tail), preserving the V-encoded head and
-    J-encoded tail. Falls back to point mutations when the CDR3 is too short
-    to permute (interior < 3 residues).
+    Instead of shuffling the entire interior (which changes ALL interior
+    positions), applies exactly the minimum number of conservative point
+    mutations needed for CDR3 identity < 0.85.  The V-encoded head ([:3])
+    and J-encoded tail ([-j_tail:]) are preserved.
 
-    Measured at Jaccard 5-mer ~0.854 against the donor on the permutation path.
+    Each mutation uses _conservative_sub to pick a physicochemically similar
+    amino acid (same size, charge, polarity), minimising structural disruption.
     """
 
     def generate_cdr3(self, donor_cdr3: str, cdr3_length: int,
@@ -434,28 +458,20 @@ class ArchiveEditGenerator:
         tail = min(j_tail, cdr3_length)
         interior_start = head
         interior_end = cdr3_length - tail
-        interior_len = interior_end - interior_start
+        mutable = list(range(interior_start, interior_end))
 
-        if interior_len >= 3:
-            prefix = padded[:head]
-            middle = list(padded[interior_start:interior_end])
-            suffix = padded[interior_end:cdr3_length]
-            for _ in range(200):
-                rng.shuffle(middle)
-                candidate = prefix + "".join(middle) + suffix
-                if candidate != padded:
-                    return candidate
-            # All 200 shuffles matched the original (very unlikely for >= 3
-            # positions with distinct residues); fall through to point mutations.
-
-        # Fallback: point mutations (same as ChimericGenerator)
-        out = list(padded)
-        mutable = list(range(max(len(out) - tail, 0)))
         if not mutable:
-            return "".join(out)
-        n_mut = rng.randint(2, 4)
-        for pos in rng.sample(mutable, min(n_mut, len(mutable))):
-            out[pos] = rng.choice(AAS)
+            return padded
+
+        # Minimum mutations for CDR3 identity < 0.85:
+        # (cdr3_length - n_mut) / cdr3_length < 0.85
+        # n_mut > cdr3_length * 0.15
+        n_mut = max(2, int(cdr3_length * 0.15) + 1)
+        n_mut = min(n_mut, len(mutable))
+
+        out = list(padded)
+        for pos in rng.sample(mutable, n_mut):
+            out[pos] = _conservative_sub(out[pos], rng)
         return "".join(out)
 
 
