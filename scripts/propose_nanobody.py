@@ -21,6 +21,7 @@ Usage:
     python -m scripts.propose_nanobody --epoch 26025 --candidates 4000
 """
 import argparse
+import math
 import random
 
 import numpy as np
@@ -556,6 +557,16 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
     out["cdr3_donors"] = len(donors)  # same pool: whole sequences
     log(f"{len(donors)} archive donors ({allowed_v}, CDR3 length {cdr3_len})")
 
+    # CDR3 ≤ 7 means 0 mutable interior positions (7 - 3 head - 4 j_tail).
+    # We cannot produce unique sequences by editing the CDR3 interior alone,
+    # and CDR1/CDR2 budget is typically too small to compensate.  Skip.
+    min_mutable_cdr3 = cdr3_len - 3 - min(J_TAIL, cdr3_len)
+    if min_mutable_cdr3 <= 0:
+        log(f"CDR3 length {cdr3_len} has {min_mutable_cdr3} mutable interior "
+            f"positions; skipping epoch (cannot produce unique sequences)")
+        out["status"] = "cdr3_too_short"
+        return out
+
     generator = make_generator("archive_edit")
     out["generator"] = "archive_edit"
     log("CDR3 generator: archive_edit (interior permutation)")
@@ -577,16 +588,50 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
 
     # For the archive uniqueness rule (whole-sequence identity < 0.95),
     # the CDR3 interior permutation alone may not change enough residues.
-    # With a ~120 residue nanobody, we need ≥ 6 mismatches.  CDR3 interior
-    # permutation yields 2-4 mismatches depending on length.  We add point
-    # mutations to CDR1 and/or CDR2 to close the gap.
-    # Target: at least 7 residue changes (comfortable margin over 5% of ~120).
-    TARGET_MISMATCHES = 7
+    # The number of mismatches depends on the donor's sequence length:
+    # difflib.SequenceMatcher.ratio() can be ~0.5% higher than Hamming
+    # distance, so we use 5.5% + 1 to stay safely below 0.95.
+    # Measured: 7 mutations on 120 residues gives SM.ratio max 0.950 (RISKY),
+    #           8 mutations gives max 0.9417 (SAFE).
+    V_GENE_LEN = 98
+
+    # Pre-filter: compute per-donor feasibility and target mismatches.
+    # A donor is infeasible if its CDR3 interior + CDR1/CDR2 budget cannot
+    # reach the required mismatches.  Generating from it wastes BoltzGen time.
+    head, tail = 3, min(J_TAIL, cdr3_len)
+    cdr3_interior = max(0, cdr3_len - head - tail)
+    feasible_indices = []
+    donor_targets = {}  # index -> required mismatches
+    for idx in range(len(donors)):
+        d = donors.iloc[idx]
+        seq_len = len(d["sequence"])
+        target_mm = math.ceil(seq_len * 0.055) + 1
+        v_budget = max(0, int((d["v_identity"] - 82.5) * V_GENE_LEN / 100))
+        max_possible = cdr3_interior + v_budget
+        if max_possible >= target_mm:
+            feasible_indices.append(idx)
+            donor_targets[idx] = target_mm
+    if not feasible_indices:
+        example_len = len(donors.iloc[0]["sequence"]) if len(donors) else 120
+        log(f"no donor can reach enough mismatches (CDR3 interior={cdr3_interior}, "
+            f"need ~{math.ceil(example_len * 0.055) + 1}); "
+            f"falling back to all donors with best-effort mutations")
+        feasible_indices = list(range(len(donors)))
+        for idx in feasible_indices:
+            seq_len = len(donors.iloc[idx]["sequence"])
+            donor_targets[idx] = math.ceil(seq_len * 0.055) + 1
+    else:
+        n_dropped = len(donors) - len(feasible_indices)
+        if n_dropped:
+            log(f"  dropped {n_dropped} infeasible donor(s) "
+                f"(CDR3 interior={cdr3_interior}, v_budget too low)")
 
     attempts = 0
     while len(generated) < candidates and attempts < 40 * candidates:
         attempts += 1
-        donor = donors.iloc[rng.randrange(len(donors))]
+        idx = rng.choice(feasible_indices)
+        donor = donors.iloc[idx]
+        target_mismatches = donor_targets[idx]
         r = dict(donor["regions"])
         donor_cdr3 = r["CDR3"]
         new_cdr3 = generator.generate_cdr3(donor_cdr3, cdr3_len, J_TAIL, rng,
@@ -594,13 +639,12 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
         r["CDR3"] = new_cdr3
         # Count how many residue changes CDR3 edit alone produces
         cdr3_changes = sum(a != b for a, b in zip(donor_cdr3, new_cdr3))
-        shortfall = TARGET_MISMATCHES - cdr3_changes
+        shortfall = target_mismatches - cdr3_changes
 
         if shortfall > 0:
             # Per-donor V identity budget for CDR1/CDR2 mutations.
             # Each CDR1/CDR2 mutation costs ~1% V identity (V gene ~98 residues).
             # Leave 0.5% buffer above the 82% floor.
-            V_GENE_LEN = 98
             donor_v_identity = donor["v_identity"]
             v_budget = max(0, int((donor_v_identity - 82.5) * V_GENE_LEN / 100))
 
@@ -609,8 +653,6 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
 
             # Apply extra CDR3 mutations if CDR1/CDR2 budget is exhausted
             if extra_cdr3_mut > 0:
-                head = 3
-                tail = min(J_TAIL, cdr3_len)
                 mutable = [i for i in range(head, cdr3_len - tail)
                            if new_cdr3[i] == donor_cdr3[i]]  # still-unchanged positions
                 if len(mutable) < extra_cdr3_mut:

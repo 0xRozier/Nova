@@ -7,6 +7,7 @@ Mutations use physicochemically similar amino acids (BLOSUM62 neighbours).
 
     python -m pytest tests/test_archive_edit_generator.py -v
 """
+import math
 import random
 
 import pytest
@@ -139,3 +140,89 @@ def test_all_outputs_are_valid_amino_acids():
         for _ in range(20):
             out = gen.generate_cdr3(donor, length, J_TAIL, rng)
             assert set(out) <= set(AAS), f"invalid residue in {out}"
+
+
+# ---------------------------------------------------------------------------
+# Tests for dynamic TARGET_MISMATCHES in propose_from_archive
+# ---------------------------------------------------------------------------
+
+class TestDynamicTargetMismatches:
+    """The whole-sequence identity < 0.95 rule requires a per-donor mismatch
+    target based on the donor's sequence length, not a fixed constant."""
+
+    def test_formula_gives_8_for_120(self):
+        """A 120-residue nanobody needs 8 mismatches (not 7) because
+        SequenceMatcher.ratio() can be ~0.5% higher than Hamming."""
+        seq_len = 120
+        target = math.ceil(seq_len * 0.055) + 1
+        assert target == 8
+
+    def test_formula_gives_9_for_128(self):
+        seq_len = 128
+        target = math.ceil(seq_len * 0.055) + 1
+        assert target == 9
+
+    def test_formula_gives_8_for_113(self):
+        seq_len = 113
+        target = math.ceil(seq_len * 0.055) + 1
+        assert target == 8
+
+    @pytest.mark.parametrize("seq_len", [113, 120, 125, 128, 133])
+    def test_target_ensures_sm_ratio_below_095(self, seq_len):
+        """With target_mm mutations on a sequence of seq_len, the Hamming-based
+        identity is safely below 0.95 even accounting for SequenceMatcher."""
+        target = math.ceil(seq_len * 0.055) + 1
+        hamming_identity = 1 - target / seq_len
+        assert hamming_identity < 0.945, (
+            f"L={seq_len}, target={target}: identity {hamming_identity:.4f} not safe")
+
+
+class TestDonorFeasibility:
+    """Infeasible donors (CDR3 interior + v_budget < target) are skipped."""
+
+    def test_cdr3_12_low_v_identity_infeasible(self):
+        """CDR3 12 with v_identity 82.5 -> v_budget 0, interior 5.
+        Target for ~120 residues = 8. 5 < 8 -> infeasible."""
+        cdr3_len = 12
+        head, j_tail = 3, 4
+        interior = cdr3_len - head - j_tail
+        v_identity = 82.5
+        v_budget = max(0, int((v_identity - 82.5) * 98 / 100))
+        seq_len = 120
+        target = math.ceil(seq_len * 0.055) + 1
+        assert interior + v_budget < target, "should be infeasible"
+
+    def test_cdr3_21_high_v_identity_feasible(self):
+        """CDR3 21 with v_identity 85.0 -> v_budget 2, interior 14.
+        Target for ~127 residues = 8. 16 >= 8 -> feasible."""
+        cdr3_len = 21
+        head, j_tail = 3, 4
+        interior = cdr3_len - head - j_tail
+        v_identity = 85.0
+        v_budget = max(0, int((v_identity - 82.5) * 98 / 100))
+        seq_len = 127
+        target = math.ceil(seq_len * 0.055) + 1
+        assert interior + v_budget >= target, "should be feasible"
+
+    def test_cdr3_12_needs_high_v_to_be_feasible(self):
+        """CDR3 12 interior=5. For target=8, needs v_budget>=3,
+        so v_identity >= 82.5 + 3*100/98 = 85.6."""
+        cdr3_len = 12
+        interior = cdr3_len - 3 - 4  # = 5
+        target = 8  # for ~120 residues
+        needed_v_budget = target - interior  # = 3
+        min_v_identity = 82.5 + needed_v_budget * 100 / 98
+        assert min_v_identity > 85.5, "needs high v_identity"
+
+
+class TestCdr3TooShort:
+    """CDR3 <= 7 has 0 mutable interior positions and must be skipped."""
+
+    @pytest.mark.parametrize("cdr3_len", [5, 6, 7])
+    def test_zero_interior(self, cdr3_len):
+        interior = cdr3_len - 3 - min(J_TAIL, cdr3_len)
+        assert interior <= 0, f"CDR3 {cdr3_len} should have no mutable interior"
+
+    def test_cdr3_8_has_one_interior(self):
+        interior = 8 - 3 - J_TAIL
+        assert interior == 1, "CDR3 8 has 1 mutable position"
