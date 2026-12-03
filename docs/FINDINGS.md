@@ -8009,3 +8009,57 @@ Le pipeline live (`mine_epoch`) devrait :
 Le risque J reste : sur le pod avec HMMER, les candidats chimeric CDR3 ≤ 7
 seront filtrés par `check_sequence()`. Seuls ceux dont le tail J matche le
 FR4 du framework survivront. Le taux de survie est inconnu — à mesurer.
+
+---
+
+## §97 — Passer tous les candidats valides au surrogate (2024-12-03)
+
+### Contexte
+
+Le §96 (chimeric_v1) montrait 26/26 epochs jouables mais 0 wins, médiane
+0,767 vs field 0,798 (gap −0,031). Le levier identifié : le surrogate local
+ne voyait que **10 candidats aléatoires** sur ~3000 valides (shortlist=10).
+Le top-1 de 10 aléatoires est très probablement inférieur au top-1 de 3000.
+
+### Changement
+
+Dans `scripts/replay_epochs.py`, les deux appels (archive-edit et chimeric
+fallback) passent maintenant `shortlist=args.candidates` au lieu de
+`shortlist=args.shortlist`. Le surrogate local (`surrogate_rank_local()`)
+rank les ~2800–3000 candidats et prend le meilleur.
+
+Commit : `2b5822d`.
+
+### Résultats — sweep_base (40 donneurs, 3000 candidats)
+
+| Métrique             | chimeric_v1 | sweep_base | Delta    |
+|----------------------|-------------|------------|----------|
+| Médiane design_iiptm | 0,767       | **0,807**  | **+0,040** |
+| Médiane field        | 0,798       | 0,798      | 0        |
+| Gap vs field         | −0,031      | **+0,009** | gap fermé |
+| Wins                 | 0/26 (0 %)  | **4/26 (15 %)** | +4  |
+| Meilleur candidat    | 0,811       | **0,832**  | +0,021   |
+
+Surrogate pool typique : 2800–3000 candidats/epoch. Featurization ~2–3 min
+par epoch (FR1-cache), run total ~95 min pour 26 epochs.
+
+Les 4 wins : epochs 26663 (IGHV3-74 CDR3=7), 26667 (IGHV3-7 CDR3=6),
+26669 (IGHV3-48 CDR3=6), 26679 (IGHV3-74 CDR3=6) — tous chimeric fallback
+sur CDR3 courts, les niches les moins compétitives.
+
+### Résultats partiels — sweep_d80 (80 donneurs, 3000 candidats)
+
+14/26 epochs complétées. Médiane provisoire ~0,785, 2 wins.
+
+Comparé à sweep_base, 80 donneurs fait **moins bien** : le pool plus large
+dilue la qualité. Chutes notables sur epoch 26666 (0,747 vs 0,807, −0,060)
+et 26673 (0,753 vs 0,806, −0,053). **40 donneurs reste le meilleur réglage.**
+
+Run interrompue, reprendra sans `--redo` (les 14 epochs sont dans le journal).
+
+### Conclusion
+
+Le levier principal était le nombre de candidats vus par le surrogate, pas
+le nombre de donneurs. Passer de best-of-10 à best-of-3000 donne +0,040 sur
+la médiane, fermant et dépassant le gap field. Les sweeps restants (c5k,
+d80c5k) testeront si plus de candidats générés aide encore.
