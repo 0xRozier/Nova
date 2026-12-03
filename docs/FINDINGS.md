@@ -8055,11 +8055,41 @@ Comparé à sweep_base, 80 donneurs fait **moins bien** : le pool plus large
 dilue la qualité. Chutes notables sur epoch 26666 (0,747 vs 0,807, −0,060)
 et 26673 (0,753 vs 0,806, −0,053). **40 donneurs reste le meilleur réglage.**
 
-Run interrompue, reprendra sans `--redo` (les 14 epochs sont dans le journal).
+Run interrompue à 14/26 epochs, tendance claire.
+
+### Résultats partiels — sweep_c5k (40 donneurs, 5000 candidats)
+
+6/26 epochs complétées. Scores **identiques** à sweep_base à ±0,001 près.
+Passer de 3000 à 5000 candidats générés ne change rien : les ~2800 valides
+sur 3000 saturent déjà l'espace explorable (mêmes donneurs, mêmes mutations,
+les candidats supplémentaires sont des doublons rejetés). Run plus lente
+(350–580s/epoch chimeric vs 180–230s dans sweep_base) sans bénéfice.
+
+Run interrompue à 6/26 epochs, aucun gain visible.
+
+### Résultats partiels — sweep_d80c5k (80 donneurs, 5000 candidats)
+
+13/26 epochs complétées. Même profil que sweep_d80 : médiane provisoire
+~0,789, 4 wins mais chutes sur les mêmes epochs (26666 : 0,751, 26673 :
+0,753). Les 5000 candidats ne compensent pas l'effet négatif des 80 donneurs.
+
+Run interrompue à 13/26 epochs, tendance identique à sweep_d80.
+
+### Tableau récapitulatif des 4 sweeps
+
+| Run | Donneurs | Candidats | Médiane iiptm | Wins | Epochs | Statut |
+|-----|----------|-----------|---------------|------|--------|--------|
+| **sweep_base** | **40** | **3000** | **0,807** | **4/26** | 26/26 | **complet** |
+| sweep_d80 | 80 | 3000 | ~0,785 | 2/14 | 14/26 | partiel |
+| sweep_c5k | 40 | 5000 | ~0,808 | 1/6 | 6/26 | partiel |
+| sweep_d80c5k | 80 | 5000 | ~0,789 | 4/13 | 13/26 | partiel |
 
 ### Conclusion
 
-Le levier principal était le nombre de candidats vus par le surrogate, pas
-le nombre de donneurs. Passer de best-of-10 à best-of-3000 donne +0,040 sur
-la médiane, fermant et dépassant le gap field. Les sweeps restants (c5k,
-d80c5k) testeront si plus de candidats générés aide encore.
+1. **Le levier principal était le pool surrogate** : passer de best-of-10 à
+   best-of-3000 donne +0,040 sur la médiane, fermant et dépassant le gap field.
+2. **Plus de donneurs (80 vs 40) dégrade la qualité** : le pool dilué produit
+   des candidats moins bons, avec des chutes de −0,05 sur certaines niches.
+3. **Plus de candidats (5000 vs 3000) n'apporte rien** : l'espace est déjà
+   saturé à 3000, les supplémentaires sont des doublons.
+4. **Réglage optimal : 40 donneurs, 3000 candidats, tous passés au surrogate.**
