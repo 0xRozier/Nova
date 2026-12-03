@@ -1,6 +1,6 @@
 # Où en est le projet
 
-Passation pour le prochain agent. Mis à jour le 2026-12-01, branche
+Passation pour le prochain agent. Mis à jour le 2026-12-03, branche
 `claude/eloquent-feynman-ipdup2`.
 
 **Sur l'état des tests, et ne pas s'y laisser prendre.** Dans un conteneur neuf
@@ -17,7 +17,7 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 92 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 94 sections, dans l'ordre
 chronologique.
 
 **À lire avant tout le reste : les §91 et §92.** L'instrument n'avait jamais été
@@ -51,10 +51,13 @@ Une soumission franchit deux barrières puis est notée :
    contre le top 50), nativité, développabilité.
 3. **Notation** BoltzGen : rang-somme sur dix métriques.
 
-**Le 1er décembre 2026, le mineur a soumis pour la première fois.** Trois
-soumissions on chain (epochs 26673, 26674, 26675) depuis un pod Lium 2×RTX4090,
-UID 48, stratégie `archive_edit`. Les résultats du validateur ne sont pas encore
-disponibles. Un jeton GitHub ne doit jamais passer par la conversation
+**Le 1er décembre, le mineur a soumis pour la première fois.** Cinq
+soumissions on chain (epochs 26673-26675 le 1er déc, 26685-26686 le 2 déc)
+depuis un pod Lium 2×RTX4090, UID 48, stratégie `archive_edit`. Meilleur
+iiptm soumis : 0,754 (epoch 26686, CDR3 21). **Le 3 décembre, le miner est
+deregistered** — UID 48 perdu, pod Lium arrêté. Les résultats du validateur
+pour 26685-26686 ne sont pas encore scorés (dernier epoch scoré du champ :
+26684). Un jeton GitHub ne doit jamais passer par la conversation
 (`docs/DEPLOY.md`, `docs/LIUM_DEPLOY.md`).
 
 ---
@@ -122,9 +125,17 @@ décomposition qui a trouvé le levier du §87.
 | meilleur iiptm d'une séquence **conforme de l'archive**, vérifié par nous | **0,787** | §92 |
 | fidélité de l'instrument sur la cible vivante, séquences conformes | ρ **+1,000**, décalage −0,010, pae +0,03 (n=7) | §92 |
 | séquences conformes dans l'archive P05231 | **4 317**, médiane **0,724**, 61,5 % au-dessus de 0,70 | §91 |
+| meilleur iiptm **soumis live** (archive-edit, CDR3 21) | **0,754** | 2 déc. |
 | meilleur iiptm **soumis live** (archive-edit, CDR3 20) | **0,634** | 1er déc. |
 | meilleur iiptm **soumis live** (archive-edit, CDR3 10) | **0,632** | 1er déc. |
 | meilleur iiptm **soumis live** (archive-edit, CDR3 5) | **0,258** | 1er déc. |
+| iiptm **validateur** epoch 26673, notre 1er score | **0,643** (rang 30/30) | §93 |
+| winner moyen du champ (22 epochs) | **0,823** | §93 |
+| médiane du champ (22 epochs) | **0,796** | §93 |
+| top 3 repos : QTTECH, saon-miner, thomasvangurp | 6, 6, 5 wins sur 22 | §93 |
+| **replay offline baseline** (22 epochs, mode cpu) | médiane **0,770** prédit, place médiane ~30, **0 wins** | §95 |
+| gap au champ (prédit surrogate) | **−0,031** | §95 |
+| epochs inaccessibles au générateur | **10 sur 22** (45 %) | §95 |
 | part du top 24 de la cible qui passe la couche 1 | **12 sur 24** | §90 |
 | transfert entre cibles, métrique d'**interface** | **ρ = +0,003 ± 0,15** | §80 |
 | transfert entre cibles, `design_ptm` (repliement du monomère) | **ρ = +0,487** | §87 |
@@ -316,7 +327,10 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | « permuter le CDR3 donne une jumelle diverse **au même score** » | faux : déplacement 10× le bruit intra-run, 29/38 permutations au-delà | §90 |
 | la permutation du CDR3 à 0,70-0,79 | **impossible à poser** : 0 séquence sur 311 au-dessus de 0,45 sur cette cible | §90 |
 | archive-edit avec CDR3 court (≤5) | iiptm 0,258 — le CDR3 est trop court pour lier | 1er déc. |
-| archive-edit avec CDR3 moyen-long (10-20) | **ouvert** : iiptm 0,63, au-dessus du chimeric (0,45), en dessous de l'archive (0,72) | 1er déc. |
+| archive-edit avec CDR3 moyen-long (10-20) | **ouvert** : iiptm 0,63-0,75 live, en dessous du champ (0,80) | 1-2 déc. |
+| hill-climbing inter-epochs (lineage) | fonctionne (+0,008/pas) mais 10× sous le gap au champ | §94, §95 |
+| replay offline du générateur | **opérationnel** : 22 epochs, 0 wins, gap −0,031 prédit | §95 |
+| CDR3 ≤ 7 / V genes rares | **structurellement inaccessible** : 45 % des epochs perdues | §95 |
 
 ---
 
@@ -361,19 +375,45 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
    devraient cibler les positions CDR qui n'affectent pas le calcul d'identité
    V germinale. C'est l'axe d'amélioration le plus clair.
 
-5. **Attendre les résultats du validateur.** Les 3 soumissions sont on chain.
-   Quand les reveals auront lieu, on saura : (a) si les séquences passent les
-   couches 1-3 du validateur, (b) quel iiptm le validateur mesure, (c) si on
-   est compétitif face aux autres mineurs. **5-10 résultats suffisent pour
-   calibrer**, 15-20 pour comparer nos scores locaux aux leurs, 50+ pour
-   entraîner un surrogate iiptm.
+5. **Fait (§93).** Les résultats du validateur sont analysés : notre premier
+   score est 0,643 (rang 30/30), le champ moyen est 0,796, le winner moyen
+   0,823. Le gap est de -0,153 avec la médiane, -0,180 avec le winner.
 
-6. **Le GPU, confirmé par l'expérience.** 2×RTX4090 sur Lium ($0,88/h) scorent
+6. **Fait (§94) : hill-climbing inter-epochs.** `nova_lab/lineage.py` retient
+   le meilleur `design_iiptm` par niche `(v_gene, cdr3_length)` dans un ledger
+   JSONL. `propose_from_archive()` injecte le parent en position 0 des donneurs
+   et biaise 70 % des tirages vers lui. `mine_epoch()` charge le parent, le
+   passe au générateur, et met à jour le ledger après BoltzGen si amélioration.
+   Testé live (2 déc, 2 epochs soumis), puis arrêté (pod stoppé, dereg).
+
+7. **Fait (§95) : replay offline.** `scripts/replay_epochs.py` rejoue 22
+   epochs scorées en mode cpu (~5s/epoch). `archive_cutoff` empêche la triche.
+   Surrogate iiptm entraîné localement (10K archive, cache de régions).
+   Résultat baseline : médiane **0,770** prédit, **0 wins**, gap **−0,031** au
+   champ. Le hill-climbing grimpe (+0,008/pas pour IGHV3-66 CDR3 10) mais
+   45 % des epochs sont structurellement inaccessibles (CDR3 ≤ 7, V rares).
+
+8. **Le GPU, confirmé par l'expérience.** 2×RTX4090 sur Lium ($1,04/h) scorent
    ~15 candidats par epoch en 4,5 min chacun (BoltzGen). Le pipeline complet
    (propose → PSH 3-fold → archive → developability → BoltzGen → submit) tient
    en 10-21 min selon la longueur de CDR3, largement dans le budget de 68 min
    d'une epoch. `docs/LIUM_DEPLOY.md` documente le déploiement complet avec
-   tous les pièges rencontrés.
+   tous les pièges rencontrés. **Bug critique** : le pod n'avait pas le
+   surrogate iiptm, donc la sélection se faisait sur PSH seul (médiane 0,335
+   vs 0,572 avec surrogate). À corriger avant redéploiement.
+
+9. **Prochaine étape : fermer le gap iiptm.** Le champ est à 0,801, nous à
+   0,770 (prédit). Les leviers restants, par priorité :
+   - **Inclure le surrogate iiptm dans le déploiement** — il est entraîné, il
+     manquait sur le pod. Impact estimé : le pod sélectionnait sur PSH, qui
+     mesure un iiptm médian de 0,335.
+   - **Itérer le générateur hors-ligne** via le replay (comparer seeds,
+     donneurs, shortlist). Gratuit, rapide.
+   - **Ne re-register que quand** le replay montre un win rate > 0 et que le
+     pipeline est complet (surrogate + pool frais).
+   - **Explorer les epochs inaccessibles** : 45 % des epochs sont perdues
+     (CDR3 ≤ 7 / V gene rare). Un fallback chimeric ou un élargissement du
+     pool de donneurs pourrait récupérer ces epochs.
 
 ---
 
@@ -386,6 +426,7 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | `docs/LIUM_DEPLOY.md` | déployer sur un pod Lium GPU (2×RTX4090), pièges documentés |
 | `nova_lab/config.py` | cible, structure, site, seuils ; `PREVIOUS_NANOBODY` garde l'ancienne |
 | `nova_lab/provenance.py` | **contre quelle cible chaque fichier de `results/` a été noté** ; `assert_current_target` avant tout lot |
+| `nova_lab/lineage.py` | ledger inter-epochs : meilleur `design_iiptm` par niche `(v_gene, cdr3_length)` |
 | `nova_lab/cdr3_generators.py` | générateurs CDR3 : `ChimericGenerator`, `ArchiveEditGenerator` |
 | `nova_lab/nanobodies.py` | couche 1 (`check_sequence`), régions, germinal, `is_vhh` |
 | `nova_lab/structures.py` | lecture mmCIF, deux numérotations, contacts |
@@ -398,6 +439,7 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | `scripts/train_score_surrogate.py` | le substitut, validation par grappes |
 | `scripts/build_transfer_batch.py` | le lot du §80, et le motif « lecture écrite avant le run » |
 | `scripts/mine.py` | le mineur : timelock, GitHub, on-chain |
+| `scripts/replay_epochs.py` | replay offline d'epochs avec hill-climbing simulé |
 | `results/` | tous les scores GPU payés, un fichier par run |
 
 Développer et pousser **uniquement** sur `claude/eloquent-feynman-ipdup2`. Ne

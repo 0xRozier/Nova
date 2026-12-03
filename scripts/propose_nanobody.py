@@ -495,6 +495,7 @@ def propose(params: dict, target: str = NANOBODY_TARGET[0], candidates: int = 30
 def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
                          candidates: int = 3000, n_donors: int = 40,
                          shortlist: int = 10, seed: int = 0,
+                         archive_cutoff: int | None = None,
                          skip_surrogate: bool = False, skip_archive: bool = True,
                          lineage_parent: dict | None = None,
                          log=print) -> dict:
@@ -518,6 +519,14 @@ def propose_from_archive(params: dict, target: str = NANOBODY_TARGET[0],
 
     ds = DATA_DIR / "dataset"
     df = pd.read_parquet(ds / f"{target}_nanobodies.parquet")
+    if archive_cutoff is not None:
+        before = len(df)
+        dated_ok = df["epoch"].notna() & (df["epoch"] < archive_cutoff)
+        snapshot = dated_archive_snapshot(target, archive_cutoff)
+        undated_ok = df["epoch"].isna() & df["sequence"].isin(snapshot)
+        df = df[dated_ok | undated_ok].copy()
+        log(f"archive restricted to before epoch {archive_cutoff}: {len(df)} of "
+            f"{before} sequences")
     df["true_rank_sum"] = rank_sum(df)
 
     compliant = df[(df["v_identity"] >= MIN_HUMAN_V_IDENTITY + GERMLINE_MARGIN)

@@ -10,6 +10,7 @@ Mutations use physicochemically similar amino acids (BLOSUM62 neighbours).
 import math
 import random
 
+import pandas as pd
 import pytest
 
 from nova_lab.cdr3_generators import (AAS, SIMILAR_AA, ArchiveEditGenerator,
@@ -255,3 +256,91 @@ class TestLineageBias:
                                       shortlist=1, lineage_parent=parent,
                                       log=lambda *a: None)
         assert "lineage_parent_used" in result
+
+
+class TestArchiveCutoff:
+    """archive_cutoff filters the donor pool to sequences known before that epoch."""
+
+    @staticmethod
+    def _make_archive_df(sequences, epochs):
+        """Build a minimal archive DataFrame with all required metric columns."""
+        import numpy as np
+        n = len(sequences)
+        return pd.DataFrame({
+            "sequence": sequences,
+            "cdr3": ["ABCDE"] * n,
+            "epoch": epochs,
+            "v_genes": ["IGHV3-23"] * n,
+            "v_identity": [90.0] * n,
+            "j_identity": [90.0] * n,
+            "design_iiptm": [0.5] * n,
+            "design_ptm": [0.8] * n,
+            "design_to_target_iptm": [0.5] * n,
+            "min_design_to_target_pae": [2.0] * n,
+            "interaction_pae": [10.0] * n,
+            "plip_hbonds_refolded": [5.0] * n,
+            "plip_saltbridge_refolded": [2.0] * n,
+            "delta_sasa_refolded": [500.0] * n,
+            "liability_score": [100.0] * n,
+            "liability_num_violations": [1.0] * n,
+        })
+
+    def test_cutoff_reduces_pool(self, tmp_path):
+        """Passing archive_cutoff filters out sequences from later epochs."""
+        import numpy as np
+
+        df = self._make_archive_df(
+            ["SEQ_OLD", "SEQ_NEW", "SEQ_UNDATED"],
+            [100.0, 200.0, np.nan],
+        )
+        ds = tmp_path / "dataset"
+        ds.mkdir()
+        df.to_parquet(ds / "P05231_nanobodies.parquet")
+
+        from unittest.mock import patch
+        from scripts.propose_nanobody import propose_from_archive
+
+        # Patch DATA_DIR so the function reads our temp parquet.
+        # Also patch dated_archive_snapshot to return only SEQ_UNDATED
+        # (simulating it being in the pre-cutoff snapshot).
+        with patch("scripts.propose_nanobody.DATA_DIR", tmp_path), \
+             patch("scripts.propose_nanobody.dated_archive_snapshot",
+                   return_value={"SEQ_UNDATED"}):
+            logs = []
+            params = {"epoch": 150, "allowed_v": "IGHV3-23",
+                      "allowed_cdr3_length": 5}
+            result = propose_from_archive(
+                params, candidates=1, n_donors=10, shortlist=1,
+                seed=0, archive_cutoff=150,
+                log=lambda msg: logs.append(msg))
+
+        # The cutoff log should report filtering.
+        cutoff_logs = [l for l in logs if "archive restricted" in l]
+        assert cutoff_logs, f"no cutoff log found in: {logs}"
+        # Only SEQ_OLD (epoch 100 < 150) and SEQ_UNDATED (in snapshot) pass.
+        # SEQ_NEW (epoch 200 >= 150) is excluded.
+        assert "2 of 3" in cutoff_logs[0]
+
+    def test_no_cutoff_keeps_all(self, tmp_path):
+        """Without archive_cutoff, no filtering happens."""
+        import numpy as np
+
+        df = self._make_archive_df(["SEQ_A", "SEQ_B"], [100.0, 200.0])
+        ds = tmp_path / "dataset"
+        ds.mkdir()
+        df.to_parquet(ds / "P05231_nanobodies.parquet")
+
+        from unittest.mock import patch
+        from scripts.propose_nanobody import propose_from_archive
+
+        with patch("scripts.propose_nanobody.DATA_DIR", tmp_path):
+            logs = []
+            params = {"epoch": 150, "allowed_v": "IGHV3-23",
+                      "allowed_cdr3_length": 5}
+            result = propose_from_archive(
+                params, candidates=1, n_donors=10, shortlist=1,
+                seed=0, archive_cutoff=None,
+                log=lambda msg: logs.append(msg))
+
+        cutoff_logs = [l for l in logs if "archive restricted" in l]
+        assert not cutoff_logs, "cutoff filtering should not happen without archive_cutoff"

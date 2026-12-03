@@ -7585,3 +7585,321 @@ le haut de ce qui existe. Permuter le CDR3 d'une séquence à 0,26 alors qu'une
 séquence conforme à 0,787 est disponible dans l'archive n'est plus la bonne
 question. Le lot `inputs/kaggle_equalbudget.csv` reste construit et valide pour
 la question qu'il pose ; il ne se trouve plus être la question qui compte.
+
+## 93. Analyse du champ live : 22 epochs, 687 soumissions valides (2 décembre 2026)
+
+`scripts.fetch_submissions --last 15` + `scripts.analyze_nanobodies --target P05231`
+sur les epochs 26663-26684. Les scores viennent de l'API validateur.
+
+### Le champ en chiffres
+
+| stat | valeur |
+|---|---|
+| epochs analysés | 22 (26663-26684) |
+| soumissions valides | 687 |
+| mineurs actifs | ~30/epoch en moyenne |
+| winner iiptm moyen | **0,823** (range 0,811-0,839) |
+| médiane du champ | **0,796** (range 0,776-0,818) |
+| p10 du champ | **0,772** |
+| gap winner - médiane | 0,027 (range 0,012-0,048) |
+
+### Les top miners dominent avec 3 repos
+
+| repo | wins | med iiptm | participation |
+|---|---|---|---|
+| `QTTECH2023/protein-molecules-v3` | 6 | 0,807 | 17/22 epochs (uid 13, 26, 29, 34) |
+| `saon-miner/metanova-submissions` | 6 | 0,808 | 19/22 epochs (uid 20, 27, 45, 52, 55, 57) |
+| `thomasvangurp/nova-sn68-submissions` | 5 | 0,813 | 16/22 epochs (uid 1, 36, 54) |
+| `nikola-stan/sn68-subs` | 4 | 0,808 | 13/22 epochs (uid 59, 61, 62) |
+| `uchiha0818/nova-sniper-*` | 1 | 0,801 | 17/22 epochs (uid 12, 25, 63) |
+
+**Observation clé : les top miners sautent des epochs.** thomasvangurp (uid 36)
+ne soumet pas sur 5 epochs, nikola-stan (uid 59) sur 9, etc. Ce n'est pas de la
+négligence — ils ont 16-19 UIDs actifs sur 22 epochs possible, donc ils
+choisissent de ne pas soumettre certains rounds. Hypothèse : ils détectent les
+epochs « difficiles » (mauvais V gene ou CDR3 length pour lequel ils n'ont pas
+de bons templates) et économisent leur compute.
+
+### Epochs faciles vs difficiles
+
+| difficulté | epochs | %>0.80 | winner | median | caractéristique |
+|---|---|---|---|---|---|
+| facile | 26665, 26666, 26673 | 66-78% | 0,830-0,839 | 0,805-0,818 | >60% du champ au-dessus de 0,80 |
+| moyen | 26668, 26671, 26681 | 57-62% | 0,825-0,828 | 0,805-0,806 | — |
+| difficile | 26674, 26676, 26682 | 7-19% | 0,811-0,823 | 0,776-0,786 | <20% du champ au-dessus de 0,80 |
+
+La variance entre epochs est énorme : sur 26666 (facile) 78% du champ est
+au-dessus de 0,80, sur 26674 (difficile) seulement 7%. Le gagnant de 26674
+(0,813) est **en dessous** de la médiane de 26666 (0,813). Le V gene et le CDR3
+length imposés par l'epoch déterminent presque entièrement la difficulté.
+
+### Scores catastrophiques
+
+Seul uid 44 (`aichorx/nova-compound`) a des scores sous 0,50 : 0,220 et 0,176
+sur les epochs 26682-26683. C'est un mineur qui soumet mais dont le pipeline
+est probablement cassé. Notre 0,643 sur l'epoch 26673 (CDR3 10) est le dernier
+du champ ce round-là, mais reste au-dessus de tout ce qui est « cassé ».
+
+### Conséquence opérationnelle : faut-il sauter des rounds ?
+
+**Non, pas à ce stade.** Raisons :
+
+1. **Sous immunité, chaque soumission est gratuite** — pas de pénalité pour un
+   mauvais score, et ne pas soumettre ne rapporte rien non plus.
+
+2. **Après l'immunité, ne pas soumettre est pire qu'un mauvais score.** Le
+   subnet punit les non-soumissions plus sévèrement que les scores bas. Un
+   iiptm de 0,70 nous place dans le bottom 25% mais c'est mieux que 0.
+
+3. **Le compute est déjà payé.** Le pod tourne à $0,88/h que l'on soumette ou
+   non. Autant soumettre à chaque round et apprendre.
+
+4. **En revanche, quand le budget compute sera contraint** (sans immunité, avec
+   un seul pod), sauter les rounds à CDR3 ≤ 7 pourrait se justifier : le CDR3
+   n'a pas assez de positions mutables pour l'archive-edit et les scores y sont
+   systématiquement bas (0,258 live sur CDR3 5).
+
+### Notre premier score scoré par le validateur
+
+Epoch 26673, CDR3 10, nous : **iiptm 0,643, rang 30/30**. Le gagnant : 0,839.
+Gap : -0,196. Les 29 autres sont à 0,728-0,839.
+
+Epoch 26685 (ce round, nouveau code) : **design_iiptm BoltzGen local = 0,206**
+sur CDR3 12, IGHV3-43. 17/22 candidats rejetés par l'archive rule (identity
+96-97%). Le CDR3 12 avec seulement 5 positions intérieures mutables (12-3-4=5)
+ne laisse pas assez de marge pour 7 mismatches whole-sequence, et le v_budget
+des donneurs IGHV3-43 est faible (v_identity ~83-84%).
+
+### Ce que ça implique pour le code
+
+1. **Le problème dominant est l'archive rule** (whole-sequence identity < 95%),
+   pas les mutations conservatives. Sur CDR3 ≤ 12, nos 7 mismatches atterrissent
+   à 95-97% d'identité parce que les séquences font ~120 résidus.
+
+2. **Le TARGET_MISMATCHES = 7 est trop bas pour les CDR3 courts.** Pour 120
+   résidus, il faut 6 mismatches minimum (5% de 120). Avec CDR3 12 et 5 positions
+   intérieures, le CDR3 fournit 2-3 mutations + CDR1/CDR2 en fournit 2-3 = 5-6
+   total. C'est à la limite. Monter à TARGET_MISMATCHES = 8-9 résoudrait ça.
+
+3. **Ou mieux : calculer dynamiquement le target depuis la longueur totale.** Le
+   bon calcul est `ceil(len(seq) * 0.05) + 1`, pas un 7 fixe.
+
+## 94. Hill-climbing inter-epochs : ledger de lignée et biais du tirage (2 décembre 2026)
+
+### Le constat
+
+Les §20 et §93 montrent que les top miners font du **hill-climbing** : ils
+reprennent leur meilleur CDR3 connu pour une niche (v_gene, cdr3_length),
+mutent ~1/3 des positions, scorent BoltzGen, ne gardent que ce qui monte.
+Gain mesuré dans le champ : +0,074 par pas, accumulé sur des dizaines
+d'epochs. Nos 5 soumissions (epochs 26673-26675, 26685, 26689) ont toutes été
+soit rejetées (whole-sequence identity ≥ 95 %), soit en dernier (iiptm 0,643).
+
+Notre pipeline n'avait **aucune mémoire entre epochs**. À chaque epoch, le
+tirage repartait de zéro dans le pool de donneurs de l'archive, sans exploiter
+le meilleur candidat trouvé aux epochs précédentes.
+
+### Ce qui a été implémenté
+
+**`nova_lab/lineage.py`** — ledger append-only JSONL à
+`data/mining/lineage.jsonl` (même pattern que `journal.jsonl`). Chaque entrée
+enregistre le meilleur `design_iiptm` vu pour une niche `(v_gene, cdr3_length)`.
+Deux fonctions :
+
+- `best_for(v_gene, cdr3_length)` → meilleur entry ou `None`
+- `update(v_gene, cdr3_length, epoch, sequence, cdr3, design_iiptm)` → `True`
+  si amélioration, `False` sinon. N'écrit que si strictement mieux.
+
+Le choix de `design_iiptm` plutôt que `rank_sum` est délibéré : c'est une
+métrique absolue et comparable entre epochs, alors que `rank_sum` est relatif
+au batch.
+
+**`scripts/propose_nanobody.py`** — `propose_from_archive()` modifié :
+
+- Paramètre `lineage_parent: dict | None = None`
+- Si fourni et pas déjà dans les donneurs, le parent est injecté en position 0
+  du DataFrame `donors` via le cache de régions ou `regions()`
+- **Biais du tirage : 70 % parent, 30 % pool archive.** Dans la boucle de
+  génération, si le parent est présent et faisable (CDR3 interior + v_budget ≥
+  target mismatches) :
+  ```python
+  LINEAGE_DRAW_FRACTION = 0.70
+  if lineage_feasible and rng.random() < LINEAGE_DRAW_FRACTION:
+      idx = lineage_idx
+  else:
+      idx = rng.choice(feasible_indices)
+  ```
+- Le reste de la boucle (mutations, CDR12 budget, etc.) est inchangé
+- `out["lineage_parent_used"]` ajouté au dict de sortie
+
+**`scripts/mine.py`** — `mine_epoch()` modifié :
+
+- Charge `lineage.best_for(v_gene, cdr3_len)` après résolution des params
+- Passe `lineage_parent` à `propose_from_archive()`
+- Après BoltzGen, appelle `lineage.update()` avec le best `design_iiptm`
+- Logge le delta vs parent : `lineage updated: 0.XXX (delta +0.XXX vs parent)`
+- Enregistre `lineage_parent_used` dans le journal
+
+### Ce qui ne change pas
+
+- `ArchiveEditGenerator` : même n_mut, même style conservatif
+- Dynamic TARGET_MISMATCHES du commit précédent
+- PSH / developability / archive screens
+- Logique de soumission (toujours soumettre)
+- Path `--strategy chimeric`
+
+### Premier run live (2 décembre 2026, pod Lium)
+
+- **Epoch 26689** (IGHV3-23, CDR3 8) : `lineage: no previous best for this
+  niche`. CDR3 trop court (1 position mutable), 0 candidats valides. Attendu.
+- **Epoch 26690** (IGHV3-7, CDR3 19) : crash timeout sur le refresh du donor
+  pool (`build_nanobody_dataset` > 10 min). C'est le premier rebuild après
+  60 epochs fetchées d'un coup — le cache n'était pas chaud. Les prochains
+  refreshes seront rapides (1 epoch à la fois, features en cache).
+- Le miner continue en live, attend l'epoch 26691.
+
+### Tests
+
+7 tests dans `tests/test_lineage.py` (ledger) + 2 tests dans
+`tests/test_archive_edit_generator.py` (`TestLineageBias`), 0 regressions sur
+les 17 tests `test_generators.py` et les 38 tests `test_archive_edit_generator`
+existants.
+
+### Ce qu'il faut observer
+
+- Le delta par pas : le champ gagne +0,074/pas en moyenne. Si notre delta est
+  positif et du même ordre, le hill-climbing fonctionne.
+- Le nombre d'epochs avant convergence : le top du champ a ~50 epochs d'avance.
+- L'effet du 70/30 : si le parent est toujours choisi et jamais battu, le ratio
+  est trop conservateur. Si le parent est battu souvent par le pool, il est trop
+  agressif. Ajuster `LINEAGE_DRAW_FRACTION` après 10-20 epochs de données.
+
+## 95. Replay offline et diagnostic du générateur (3 décembre 2026)
+
+### Contexte
+
+Le pod Lium est arrêté, le miner est deregistered (UID 48 perdu). L'epoch
+26686 est la dernière soumission on-chain (iiptm 0,754, IGHV3-23 CDR3 21).
+Les résultats du validateur pour nos soumissions (26685-26686+) ne sont pas
+encore scorés — le dernier epoch scoré du champ est 26684.
+
+### Outils construits
+
+1. **`archive_cutoff` dans `propose_from_archive()`** — paramètre
+   `archive_cutoff: int | None = None` ajouté après `seed`. Après le
+   `pd.read_parquet`, filtre les séquences datées à `epoch < cutoff` et les
+   non datées par `dated_archive_snapshot()`. Sans ça, le replay verrait les
+   séquences soumises après l'epoch rejouée = triche. Testé par
+   `TestArchiveCutoff` (2 tests, mock parquet).
+
+2. **`scripts/replay_epochs.py`** — script de replay offline. Deux modes :
+   - `cpu` (défaut) : propose → surrogate_rank → pick best → compare au champ.
+     ~5s/epoch, bon pour itérer le générateur.
+   - `gpu` : propose → surrogate → PSH → archive_screen → BoltzGen → compare.
+   Isolation par run : `data/replay/<run>/lineage.jsonl`, `journal.jsonl`,
+   `summary.csv`. CLI : `--epochs 26663-26684 --run baseline --mode cpu`.
+   Utilise des epoch params pré-calculés (`data/replay/epoch_params.json`)
+   pour éviter la dépendance rdkit/bittensor.
+
+3. **Surrogate iiptm local** — entraîné sur 10 000 séquences de l'archive
+   (sous-échantillon du parquet 46K, régions via le cache CSV, pas HMMER).
+   HistGradientBoostingRegressor, 400 itérations, 144 features (3 constantes
+   retirées). Sauvé à `data/dataset/P05231_iiptm_surrogate.joblib`.
+
+4. **`surrogate_rank_local()`** dans `replay_epochs.py` — comme
+   `mine.surrogate_rank` mais utilise le cache de régions au lieu d'HMMER.
+   Indexation par FR1 (25 résidus, constant même avec mutations V-identity)
+   au lieu de FR1+CDR1+FR2 (qui change si CDR1 est muté). Match 20/20
+   candidats pour tous les V genes.
+
+### Résultat du replay baseline (22 epochs, mode cpu)
+
+```
+ epoch allowed_v  CDR3  status          iiptm  field_best  field_med  place  won  lineage_delta
+ 26663  IGHV3-74     7  cdr3_too_short    NaN       NaN       NaN     NaN    -        NaN
+ 26664  IGHV3-23    16  ok              0.763     0.821     0.801      31    -        NaN
+ 26665  IGHV3-23     7  cdr3_too_short    NaN       NaN       NaN     NaN    -        NaN
+ 26666  IGHV3-66    10  ok              0.776     0.833     0.813      40    -        NaN
+ 26667   IGHV3-7     6  cdr3_too_short    NaN       NaN       NaN     NaN    -        NaN
+ 26668  IGHV3-74    17  ok              0.752     0.827     0.806      33    -        NaN
+ 26669  IGHV3-48     6  no_donor          NaN       NaN       NaN     NaN    -        NaN
+ 26670  IGHV3-23    20  ok              0.758     0.829     0.788      30    -        NaN
+ 26671  IGHV3-23    16  ok              0.777     0.825     0.805      39    -      +0.014
+ 26672  IGHV3-74     7  cdr3_too_short    NaN       NaN       NaN     NaN    -        NaN
+ 26673  IGHV3-66    10  ok              0.786     0.839     0.805      28    -      +0.010
+ 26674  IGHV3-66    20  ok              0.785     0.813     0.786      16    -        NaN
+ 26675  IGHV3-66     5  cdr3_too_short    NaN       NaN       NaN     NaN    -        NaN
+ 26676  IGHV3-66    20  ok              0.734     0.811     0.780      30    -      -0.051
+ 26677  IGHV3-74    14  ok              0.726     0.823     0.794      32    -        NaN
+ 26678  IGHV3-66    10  ok              0.793     0.833     0.802      22    -      +0.007
+ 26679  IGHV3-74     6  cdr3_too_short    NaN       NaN       NaN     NaN    -        NaN
+ 26680  IGHV3-74    13  ok              0.771     0.822     0.800      32    -        NaN
+ 26681  IGHV3-66     8  no_valid          NaN       NaN       NaN     NaN    -        NaN
+ 26682  IGHV3-43    18  no_donor          NaN       NaN       NaN     NaN    -        NaN
+ 26683  IGHV3-43    14  no_donor          NaN       NaN       NaN     NaN    -        NaN
+ 26684  IGHV3-23    14  ok              0.768     0.830     0.808      23    -        NaN
+```
+
+**Résumé :**
+
+| Métrique | Valeur |
+|---|---|
+| Epochs jouables | **12 sur 22** (55 %) |
+| CDR3 too short (≤ 7) | 7 epochs (32 %) |
+| No donor (V gene rare) | 3 epochs (IGHV3-43, IGHV3-48) |
+| Notre médiane iiptm (prédite) | **0,770** |
+| Médiane du champ | **0,801** |
+| Gap | **−0,031** |
+| Meilleur placement | **place 16** (epoch 26674, IGHV3-66 CDR3 20) |
+| Wins | **0 sur 12** (0 %) |
+| Lineage delta médian | **+0,008** |
+
+**Attention** : les iiptm ci-dessus sont des **prédictions surrogate**, pas
+des mesures BoltzGen. L'écart réel sera plus grand. Le surrogate a été entraîné
+sur l'archive (pas sur nos candidats), et son rho sur des candidats nouveaux
+est inconnu — le rho prospectif du §83 était 0,145 sur un surrogate similaire.
+Le classement relatif des candidats entre eux est plausible ; le niveau absolu
+ne l'est pas.
+
+### Diagnostic structurel
+
+1. **45 % des epochs sont inaccessibles** au générateur archive-edit :
+   - CDR3 ≤ 7 : 0 position mutable dans l'intérieur → aucune séquence unique.
+   - V genes rares (IGHV3-43, IGHV3-48) : pas de donneur conforme dans
+     l'archive pour cette combinaison (v_gene, cdr3_length).
+   Le champ, lui, joue ces epochs. C'est un handicap structurel.
+
+2. **CDR3 10 est à la limite** : intérieur = 3 positions, target mismatches = 8,
+   impossible par CDR3 seul → fallback best-effort, 23 % des candidats rejetés
+   pour CDR3 identity ≥ 0,85.
+
+3. **CDR3 13-14 : 97 % des donneurs infaisables** (39/40 droppés). Un seul
+   donneur génère toute la diversité, avec peu de marge.
+
+4. **Le hill-climbing fonctionne** quand la niche revient : IGHV3-66 CDR3 10
+   grimpe de 0,776 → 0,786 → 0,793 en 3 passes (+0,010 puis +0,007). Mais le
+   delta est 10× plus petit que le gap au champ (−0,031).
+
+5. **Le plafond n'est pas le générateur mais le donneur.** L'archive conforme
+   médiane est à 0,724, max 0,787. Le champ est à 0,801. Les top miners
+   utilisent probablement des méthodes qui optimisent directement (fine-tuning,
+   modèles de langage protéiques), pas un surrogate sur des mutations
+   conservatives.
+
+### Ce qui manquait sur le pod Lium
+
+Le log de mine.log (epoch 26686) montre :
+- **Pas de surrogate iiptm** : `no design_iiptm surrogate at ... falling back
+  to the PSH order`. La sélection se fait sur PSH seul (médiane réelle 0,335
+  vs 0,572 avec surrogate). C'est le bug le plus coûteux du déploiement.
+- 10/19 candidats post-PSH rejetés par la règle archive-duplicate (95 %
+  whole-sequence identity).
+
+### Prochaines étapes
+
+Avant de re-register :
+1. Inclure le surrogate iiptm dans le déploiement (maintenant entraîné).
+2. Itérer le générateur hors-ligne avec le replay (comparer seeds, donors,
+   shortlist, explorer les niches inaccessibles).
+3. Ne re-register que si le replay montre un win rate > 0 sur les epochs
+   jouables.
