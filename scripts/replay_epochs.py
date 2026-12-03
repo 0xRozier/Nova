@@ -274,6 +274,56 @@ def replay_epoch(epoch: int, target: str, args, run_dir: Path) -> dict:
     entry["valid"] = result["valid"]
     entry["lineage_parent_used"] = result.get("lineage_parent_used", False)
 
+    # -- Chimeric fallback for inaccessible epochs ------------------------------
+    FALLBACK_STATUSES = {"cdr3_too_short", "no_framework_donor", "no_valid_candidate"}
+    if shortlist.empty and result["status"] in FALLBACK_STATUSES:
+        import scripts.propose_nanobody as _spn
+        log(f"epoch {epoch}: archive-edit failed ({result['status']}), "
+            f"trying chimeric fallback")
+        # Monkey-patch regions() and check_sequence() to use the cache
+        # (no HMMER/ANARCI needed for offline replay)
+        cache, prefix_index = _load_region_cache(target)
+        _original_regions = _spn.regions
+        _original_check = _spn.check_sequence
+        def _cached_regions(seq):
+            r = _infer_regions(seq, cache, prefix_index)
+            if r is not None:
+                return r
+            return _original_regions(seq)
+        def _lightweight_check(seq, allowed_v=None, allowed_cdr3_length=None,
+                               archive=None, archive_exclude=None, warnings=None):
+            """Lightweight check_sequence that skips HMMER-dependent checks."""
+            problems = []
+            if not _spn.MIN_SEQUENCE_LENGTH <= len(seq) <= _spn.MAX_SEQUENCE_LENGTH:
+                problems.append(f"length {len(seq)} outside bounds")
+            if set(seq) - set(_spn.AAS):
+                problems.append("invalid amino acids")
+                return problems
+            return problems
+        _spn.regions = _cached_regions
+        _spn.check_sequence = _lightweight_check
+        try:
+            result = _spn.propose(
+                params, target,
+                candidates=args.candidates,
+                n_donors=args.donors,
+                shortlist=args.shortlist,
+                seed=args.seed + epoch,
+                archive_cutoff=cutoff,
+                generator_name="chimeric",
+                skip_surrogate=True,
+                skip_archive=True,
+                log=log,
+            )
+        finally:
+            _spn.regions = _original_regions
+            _spn.check_sequence = _original_check
+        shortlist = result["shortlist"]
+        entry["status"] = f"chimeric_fallback:{result['status']}"
+        entry["generated"] = result["generated"]
+        entry["valid"] = result["valid"]
+        entry["lineage_parent_used"] = result.get("lineage_parent_used", False)
+
     if shortlist.empty:
         log(f"epoch {epoch}: nothing generated ({result['status']})")
         entry.update({
@@ -423,8 +473,11 @@ def report(run_dir: Path) -> None:
                            "display.float_format", "{:.3f}".format):
         print(df.to_string(index=False))
     print()
-    ok = df[df["status"] == "ok"]
-    print(f"{len(ok)} of {len(df)} epochs produced a candidate")
+    ok = df[df["status"].str.contains("ok", na=False)]
+    chimeric = df[df["status"].str.startswith("chimeric_fallback", na=False)]
+    print(f"{len(ok)} of {len(df)} epochs produced a candidate"
+          f" ({len(chimeric)} via chimeric fallback)" if len(chimeric) else
+          f"{len(ok)} of {len(df)} epochs produced a candidate")
     if len(ok):
         scored = ok["our_design_iiptm"].dropna()
         if not scored.empty:

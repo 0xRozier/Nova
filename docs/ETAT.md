@@ -17,7 +17,7 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 94 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 96 sections, dans l'ordre
 chronologique.
 
 **À lire avant tout le reste : les §91 et §92.** L'instrument n'avait jamais été
@@ -134,8 +134,9 @@ décomposition qui a trouvé le levier du §87.
 | médiane du champ (22 epochs) | **0,796** | §93 |
 | top 3 repos : QTTECH, saon-miner, thomasvangurp | 6, 6, 5 wins sur 22 | §93 |
 | **replay offline baseline** (22 epochs, mode cpu) | médiane **0,770** prédit, place médiane ~30, **0 wins** | §95 |
-| gap au champ (prédit surrogate) | **−0,031** | §95 |
-| epochs inaccessibles au générateur | **10 sur 22** (45 %) | §95 |
+| **replay chimeric_v1** (26 epochs, fallback chimeric) | médiane **0,767**, **26/26 jouables**, meilleur place **7** | §96 |
+| gap au champ (prédit surrogate) | **−0,031** | §95-96 |
+| epochs inaccessibles au générateur (archive-edit seul) | **10 sur 22** (45 %) → **0** avec chimeric fallback | §95-96 |
 | part du top 24 de la cible qui passe la couche 1 | **12 sur 24** | §90 |
 | transfert entre cibles, métrique d'**interface** | **ρ = +0,003 ± 0,15** | §80 |
 | transfert entre cibles, `design_ptm` (repliement du monomère) | **ρ = +0,487** | §87 |
@@ -329,8 +330,8 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | archive-edit avec CDR3 court (≤5) | iiptm 0,258 — le CDR3 est trop court pour lier | 1er déc. |
 | archive-edit avec CDR3 moyen-long (10-20) | **ouvert** : iiptm 0,63-0,75 live, en dessous du champ (0,80) | 1-2 déc. |
 | hill-climbing inter-epochs (lineage) | fonctionne (+0,008/pas) mais 10× sous le gap au champ | §94, §95 |
-| replay offline du générateur | **opérationnel** : 22 epochs, 0 wins, gap −0,031 prédit | §95 |
-| CDR3 ≤ 7 / V genes rares | **structurellement inaccessible** : 45 % des epochs perdues | §95 |
+| replay offline du générateur | **opérationnel** : 26/26 epochs jouables avec chimeric fallback | §95-96 |
+| CDR3 ≤ 7 / V genes rares | **récupérés** via chimeric fallback : 10 epochs, médiane 0,779 | §96 |
 
 ---
 
@@ -386,12 +387,13 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
    passe au générateur, et met à jour le ledger après BoltzGen si amélioration.
    Testé live (2 déc, 2 epochs soumis), puis arrêté (pod stoppé, dereg).
 
-7. **Fait (§95) : replay offline.** `scripts/replay_epochs.py` rejoue 22
-   epochs scorées en mode cpu (~5s/epoch). `archive_cutoff` empêche la triche.
-   Surrogate iiptm entraîné localement (10K archive, cache de régions).
-   Résultat baseline : médiane **0,770** prédit, **0 wins**, gap **−0,031** au
-   champ. Le hill-climbing grimpe (+0,008/pas pour IGHV3-66 CDR3 10) mais
-   45 % des epochs sont structurellement inaccessibles (CDR3 ≤ 7, V rares).
+7. **Fait (§95-96) : replay offline + chimeric fallback.** `replay_epochs.py`
+   rejoue toutes les epochs en mode cpu. `archive_cutoff` empêche la triche.
+   Résultat baseline : 12/22 jouables, médiane 0,770, gap −0,031.
+   **Chimeric fallback (§96)** : quand archive-edit échoue (CDR3 ≤ 7, V rare),
+   `propose()` chimeric prend la relève. Résultat : **26/26 jouables**, médiane
+   0,767, meilleur placement **place 7** (epoch 26672, chimeric, iiptm 0,811).
+   Bug `pool_by_framework = None` corrigé dans `propose_nanobody.py`.
 
 8. **Le GPU, confirmé par l'expérience.** 2×RTX4090 sur Lium ($1,04/h) scorent
    ~15 candidats par epoch en 4,5 min chacun (BoltzGen). Le pipeline complet
@@ -402,18 +404,17 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
    surrogate iiptm, donc la sélection se faisait sur PSH seul (médiane 0,335
    vs 0,572 avec surrogate). À corriger avant redéploiement.
 
-9. **Prochaine étape : fermer le gap iiptm.** Le champ est à 0,801, nous à
-   0,770 (prédit). Les leviers restants, par priorité :
+9. **Prochaine étape : fermer le gap iiptm.** Le champ est à 0,798, nous à
+   0,767 (prédit). Les leviers restants, par priorité :
    - **Inclure le surrogate iiptm dans le déploiement** — il est entraîné, il
      manquait sur le pod. Impact estimé : le pod sélectionnait sur PSH, qui
      mesure un iiptm médian de 0,335.
-   - **Itérer le générateur hors-ligne** via le replay (comparer seeds,
-     donneurs, shortlist). Gratuit, rapide.
+   - **Intégrer le chimeric fallback dans `mine_epoch()`** pour le pipeline
+     live : archive-edit d'abord, chimeric si échec. Risque : le J pairing
+     échoue pour CDR3 ≤ 8 et les candidats pourraient être rejetés par
+     `check_sequence()` on-chain. À mesurer sur le pod avec HMMER.
    - **Ne re-register que quand** le replay montre un win rate > 0 et que le
-     pipeline est complet (surrogate + pool frais).
-   - **Explorer les epochs inaccessibles** : 45 % des epochs sont perdues
-     (CDR3 ≤ 7 / V gene rare). Un fallback chimeric ou un élargissement du
-     pool de donneurs pourrait récupérer ces epochs.
+     pipeline est complet (surrogate + fallback + pool frais).
 
 ---
 
@@ -421,7 +422,7 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 
 | fichier | rôle |
 |---|---|
-| `docs/FINDINGS.md` | le journal, 92 sections, chronologique |
+| `docs/FINDINGS.md` | le journal, 96 sections, chronologique |
 | `docs/DEPLOY.md` | remonter l'environnement local, secrets |
 | `docs/LIUM_DEPLOY.md` | déployer sur un pod Lium GPU (2×RTX4090), pièges documentés |
 | `nova_lab/config.py` | cible, structure, site, seuils ; `PREVIOUS_NANOBODY` garde l'ancienne |

@@ -383,6 +383,7 @@ def propose(params: dict, target: str = NANOBODY_TARGET[0], candidates: int = 30
     if usable_donors.empty:
         log("no framework has a germline-compatible CDR3 donor; keeping all of them "
             "and letting the offline checks decide")
+        pool_by_framework = None  # let generate() use the full cdr3_pool
     else:
         if len(usable_donors) < len(donors):
             log(f"  dropping {len(donors) - len(usable_donors)} framework(s) with no "

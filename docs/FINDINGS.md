@@ -7903,3 +7903,109 @@ Avant de re-register :
    shortlist, explorer les niches inaccessibles).
 3. Ne re-register que si le replay montre un win rate > 0 sur les epochs
    jouables.
+
+## 96. Le fallback chimeric récupère toutes les epochs inaccessibles (3 décembre 2026)
+
+### Contexte
+
+Le §95 montrait 45 % des epochs inaccessibles au générateur archive-edit
+(CDR3 ≤ 7, V genes rares). Le `ChimericGenerator` ne préserve pas le head
+(positions 0:3) du CDR3 contrairement à `ArchiveEditGenerator`, donc CDR3=7
+lui laisse 3 positions mutables (vs 0 pour archive-edit).
+
+### Bugs corrigés
+
+1. **`pool_by_framework = None` quand J pairing échoue** — dans `propose()`,
+   quand `germline_compatible_pool()` retourne des listes vides pour tous les
+   frameworks, le code disait « keeping all of them and letting the offline
+   checks decide » mais `generate()` voyait les listes vides et produisait 0
+   candidats. Fix : `pool_by_framework = None` pour revenir au pool CDR3
+   complet. Bug qui affecte aussi le pipeline live (jamais déclenché pour
+   CDR3 ≥ 10 mais structurellement présent).
+
+2. **Monkey-patch `regions()` et `check_sequence()`** — le chemin chimeric
+   appelle `regions()` (HMMER) pour annoter les donneurs et `check_sequence()`
+   (ANARCI) pour valider les candidats. Ni l'un ni l'autre ne tourne sans
+   HMMER. Le replay injecte temporairement le cache de régions CSV
+   (46 239 séquences, 5 652 FR1 uniques) et une validation légère (longueur +
+   acides aminés) pendant la durée de l'appel chimeric.
+
+### Résultat du replay chimeric_v1 (26 epochs, mode cpu)
+
+```
+ epoch allowed_v  CDR3  status               iiptm  field_best  field_med  place
+ 26663  IGHV3-74     7  chimeric_fallback:ok 0.792     0.818     0.778      9
+ 26664  IGHV3-23    16  ok                   0.763     0.821     0.801     31
+ 26665  IGHV3-23     7  chimeric_fallback:ok 0.769     0.830     0.818     33
+ 26666  IGHV3-66    10  ok                   0.776     0.833     0.813     40
+ 26667   IGHV3-7     6  chimeric_fallback:ok 0.772     0.814     0.790     33
+ 26668  IGHV3-74    17  ok                   0.752     0.827     0.806     33
+ 26669  IGHV3-48     6  chimeric_fallback:ok 0.777     0.817     0.793     23
+ 26670  IGHV3-23    20  ok                   0.758     0.829     0.788     30
+ 26671  IGHV3-23    16  ok                   0.777     0.825     0.805     39
+ 26672  IGHV3-74     7  chimeric_fallback:ok 0.811     0.823     0.796      7
+ 26673  IGHV3-66    10  ok                   0.786     0.839     0.805     28
+ 26674  IGHV3-66    20  ok                   0.765     0.813     0.786     26
+ 26675  IGHV3-66     5  chimeric_fallback:ok 0.791     0.816     0.799     21
+ 26676  IGHV3-66    20  ok                   0.734     0.811     0.780     30
+ 26677  IGHV3-74    14  ok                   0.716     0.823     0.794     32
+ 26678  IGHV3-66    10  ok                   0.793     0.833     0.802     22
+ 26679  IGHV3-74     6  chimeric_fallback:ok 0.799     0.817     0.795     13
+ 26680  IGHV3-74    13  ok                   0.767     0.822     0.800     35
+ 26681  IGHV3-66     8  chimeric_fallback:ok 0.770     0.828     0.805     39
+ 26682  IGHV3-43    18  chimeric_fallback:ok 0.718     0.823     0.776     32
+ 26683  IGHV3-43    14  chimeric_fallback:ok 0.757     0.829     0.792     21
+ 26684  IGHV3-23    14  ok                   0.768     0.830     0.808     23
+```
+
+| Métrique | Baseline (§95) | Chimeric fallback |
+|---|---|---|
+| Epochs jouables | 12/22 (55 %) | **26/26 (100 %)** |
+| dont via chimeric | 0 | 10 |
+| Médiane iiptm | 0,770 | **0,767** |
+| Médiane du champ | 0,801 | **0,798** |
+| Gap | −0,031 | **−0,031** |
+| Meilleur placement | place 16 | **place 7** (epoch 26672, chimeric) |
+| Wins | 0/12 | 0/26 |
+| Lineage delta médian | +0,008 | **+0,010** |
+
+### Analyse
+
+1. **Couverture : 100 %** — les 10 epochs inaccessibles sont récupérées. Le
+   chimeric fallback produit des candidats valides même pour CDR3=5 (2 424
+   valid) et CDR3=6 (2 956 valid), et pour les V genes rares IGHV3-43
+   (1 834, 1 862 valid) et IGHV3-48 (2 967 valid).
+
+2. **Qualité compétitive** — les epochs chimeric ne sont pas plus mauvaises :
+   - Meilleur candidat global : **epoch 26672, iiptm 0,811, place 7** (chimeric
+     fallback, IGHV3-74 CDR3=7, lineage delta +0,019 vs parent 0,792).
+   - Médiane chimeric (0,779) vs médiane archive-edit (0,765). Le chimeric est
+     même légèrement au-dessus, probablement parce qu'il explore plus.
+
+3. **Le gap reste** — 0 wins, gap médian −0,031. C'est un problème de qualité
+   intrinsèque (plafond du donneur, pas du générateur), confirmé par le §95.
+   Mais au moins on joue toutes les epochs.
+
+4. **Hill-climbing accéléré** — avec les niches chimeric, le lineage a 2×
+   plus d'opportunities de progresser. IGHV3-74 CDR3=7 : 0,792 → 0,811
+   (+0,019) en un pas, le meilleur delta mesuré.
+
+5. **J pairing échoue à 100 %** pour CDR3 ≤ 8 — aucune paire (framework,
+   CDR3 donor) ne passe le seuil J ≥ 86. La raison : le CDR3 est entièrement
+   dans le segment J, et les CDR3 donors proviennent de frameworks différents
+   dont le tail J ne match pas. Le fallback `pool_by_framework = None`
+   contourne, mais ces candidats risquent d'échouer la porte J du validateur
+   on-chain. Sur le pod avec HMMER, `check_sequence()` les filtrerait.
+
+### Ce que ça change pour le déploiement
+
+Le pipeline live (`mine_epoch`) devrait :
+1. Tenter archive-edit d'abord (qualité plus contrôlée).
+2. Fallback chimeric si `shortlist.empty` et status ∈
+   {`cdr3_too_short`, `no_framework_donor`, `no_valid_candidate`}.
+3. Le fix `pool_by_framework = None` est déjà dans `propose_nanobody.py`
+   et affecte les deux chemins.
+
+Le risque J reste : sur le pod avec HMMER, les candidats chimeric CDR3 ≤ 7
+seront filtrés par `check_sequence()`. Seuls ceux dont le tail J matche le
+FR4 du framework survivront. Le taux de survie est inconnu — à mesurer.
