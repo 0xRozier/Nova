@@ -767,14 +767,14 @@ def mine_epoch(st, args, params: dict) -> dict:
             result = propose_from_archive(
                 params, args.target, candidates=args.candidates,
                 n_donors=args.donors,
-                shortlist=max(psh_pool, args.shortlist or SHORTLIST_CAP),
+                shortlist=args.candidates,
                 seed=args.seed + epoch,
                 skip_surrogate=True, skip_archive=True,
                 lineage_parent=lineage_parent, log=log)
         else:
             result = propose(params, args.target, candidates=args.candidates,
                              n_donors=args.donors, n_cdr3=args.cdr3_pool,
-                             shortlist=max(psh_pool, args.shortlist or SHORTLIST_CAP),
+                             shortlist=args.candidates,
                              seed=args.seed + epoch,
                              generator_name=args.generator, skip_surrogate=True,
                              skip_archive=True, log=log)
@@ -791,6 +791,11 @@ def mine_epoch(st, args, params: dict) -> dict:
     with timed("surrogate", timings):
         quality = surrogate_rank(sequences, args.target)
     entry["surrogate_ranked"] = bool(quality)
+    entry["surrogate_pool"] = len(sequences)
+    # Trim to top-N after surrogate ranking, before expensive PSH screen
+    if quality:
+        top_n = max(psh_pool, args.shortlist or SHORTLIST_CAP)
+        sequences = list(quality.keys())[:top_n]
     with timed("psh_screen", timings):
         ordered, psh, folds = select_by_expected_value(
             sequences, quality, psh_pool, work / "psh", args.psh_replicates)

@@ -234,7 +234,7 @@ def observe_epoch(params: dict, target: str, args) -> dict:
     psh_pool, _ = psh_pool_for(cdr3_len, args.psh_pool, args.candidates)
     result = propose(params, target, candidates=args.candidates, n_donors=args.donors,
                      n_cdr3=args.cdr3_pool,
-                     shortlist=max(psh_pool, args.shortlist) if args.psh else args.shortlist,
+                     shortlist=args.candidates,
                      seed=args.seed + epoch, archive_cutoff=cutoff,
                      generator_name=args.generator,
                      skip_surrogate=True, skip_archive=True)
@@ -243,6 +243,10 @@ def observe_epoch(params: dict, target: str, args) -> dict:
     if args.psh and not shortlist.empty:
         sequences = list(shortlist["sequence"])
         quality = surrogate_rank(sequences, target)
+        # Trim to top-N after surrogate ranking, before expensive PSH screen
+        if quality:
+            top_n = max(psh_pool, args.shortlist)
+            sequences = list(quality.keys())[:top_n]
         ordered, psh, psh_folds = select_by_expected_value(
             sequences, quality, psh_pool, OBS_DIR / f"psh{epoch}", args.psh_replicates)
         chosen = ordered[:args.shortlist]
