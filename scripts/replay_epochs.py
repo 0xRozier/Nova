@@ -260,7 +260,7 @@ def replay_epoch(epoch: int, target: str, args, run_dir: Path) -> dict:
         params, target,
         candidates=args.candidates,
         n_donors=args.donors,
-        shortlist=args.shortlist,
+        shortlist=args.candidates,
         seed=args.seed + epoch,
         archive_cutoff=cutoff,
         skip_surrogate=True,
@@ -307,7 +307,7 @@ def replay_epoch(epoch: int, target: str, args, run_dir: Path) -> dict:
                 params, target,
                 candidates=args.candidates,
                 n_donors=args.donors,
-                shortlist=args.shortlist,
+                shortlist=args.candidates,
                 seed=args.seed + epoch,
                 archive_cutoff=cutoff,
                 generator_name="chimeric",
@@ -340,12 +340,18 @@ def replay_epoch(epoch: int, target: str, args, run_dir: Path) -> dict:
     # -- Rank and select -------------------------------------------------------
     if args.mode == "cpu":
         quality = surrogate_rank_local(sequences, target)
+        entry["surrogate_pool"] = len(sequences)
         if quality:
             best_seq = next(iter(quality))
             predicted = quality[best_seq]
+            preds = list(quality.values())
+            entry["surrogate_best"] = float(preds[0])
+            entry["surrogate_median"] = float(np.median(preds))
         else:
             best_seq = sequences[0]
             predicted = np.nan
+            entry["surrogate_best"] = np.nan
+            entry["surrogate_median"] = np.nan
         design_iiptm = predicted
         entry["our_design_iiptm"] = float(predicted) if predicted == predicted else np.nan
         entry["predicted_iiptm"] = float(predicted) if predicted == predicted else np.nan
@@ -436,7 +442,8 @@ def replay_epoch(epoch: int, target: str, args, run_dir: Path) -> dict:
 
 SUMMARY_COLS = [
     "epoch", "allowed_v", "allowed_cdr3_length", "status", "mode",
-    "generated", "valid", "our_design_iiptm", "predicted_iiptm",
+    "generated", "valid", "surrogate_pool", "surrogate_best", "surrogate_median",
+    "our_design_iiptm", "predicted_iiptm",
     "field_best_iiptm", "field_median_iiptm", "place", "would_have_won",
     "lineage_parent_epoch", "lineage_parent_iiptm", "lineage_delta",
     "lineage_parent_used", "lineage_updated",
