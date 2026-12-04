@@ -22,7 +22,7 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 101 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 102 sections, dans l'ordre
 chronologique.
 
 **§100 : « les gagnants font du hill-climbing » n'est pas soutenu sur la cible
@@ -433,15 +433,21 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
    surrogate iiptm, donc la sélection se faisait sur PSH seul (médiane 0,335
    vs 0,572 avec surrogate). À corriger avant redéploiement.
 
-9. **Prochaine étape : mesurer avant de construire.** Le champ est à 0,796 de
-   médiane ; notre meilleure mesure légale est 0,754 et notre seul score validateur
-   0,643. **Passer le lot `replay_check` sur Kaggle** (§98, §99) avant toute
-   autre chose : il dit si le surrogate sert dans le pool du générateur et où
-   sont nos candidats mesurés. Les leviers ci-dessous restent valables mais
-   aucun n'est démontré :
-   - **Inclure le surrogate iiptm dans le déploiement** — il est entraîné, il
-     manquait sur le pod. Impact estimé : le pod sélectionnait sur PSH, qui
-     mesure un iiptm médian de 0,335.
+9. **Fait (§102) : le lot `replay_check` a été mesuré. Prochaine étape : le shadow
+   mining sur Lium, sans se réinscrire.** Résultat : prédit 0,806 → mesuré 0,714 ;
+   meilleur des 2-3 mesures par époque à **−0,062** de la médiane du champ, 0 win ;
+   le surrogate **écarte les ratages** (6/6) mais **ne classe pas le haut** (8/17,
+   p = 0,46). La suite, qui n'engage aucun TAO : rejouer des époques passées sur un pod
+   avec la pile complète, **mesurer 30-60 candidats par époque** et les comparer, dans le
+   même run BoltzGen, aux vraies soumissions des concurrents. `scripts/observe.py` le
+   prévoit (il ne touche jamais au portefeuille) mais appelle l'ancien générateur
+   `propose` : à repointer sur `propose_from_archive` avant le pod. Leviers ci-dessous :
+   aucun n'est démontré.
+   - **Inclure le surrogate iiptm dans le déploiement** : il manquait sur le pod, donc
+     la sélection se faisait sur la PSH seule. Le §102 précise son rôle : **écrémeur**
+     (il évite les ratages, 6 sur 6), pas sélecteur du haut. Il doit donc réduire le
+     pool à une liste de 30 à 60 candidats, **que BoltzGen mesure tous**, plutôt que
+     de désigner un vainqueur.
    - **Intégrer le chimeric fallback dans `mine_epoch()`** pour le pipeline
      live : archive-edit d'abord, chimeric si échec. Risque : le J pairing
      échoue pour CDR3 ≤ 8 et les candidats pourraient être rejetés par
@@ -457,7 +463,7 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | fichier | rôle |
 |---|---|
 | `docs/SYNTHESE.md` | **à lire en premier** : l'état, ce qui est établi, ce qui est retiré |
-| `docs/FINDINGS.md` | le journal, 101 sections, chronologique, erreurs conservées |
+| `docs/FINDINGS.md` | le journal, 102 sections, chronologique, erreurs conservées |
 | `docs/DEPLOY.md` | remonter l'environnement local, secrets |
 | `docs/LIUM_DEPLOY.md` | déployer sur un pod Lium GPU (2×RTX4090), pièges documentés |
 | `nova_lab/config.py` | cible, structure, site, seuils ; `PREVIOUS_NANOBODY` garde l'ancienne |

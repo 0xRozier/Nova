@@ -8501,3 +8501,97 @@ perdue, et ce dépôt n'a jamais soumis assez pour estimer ce taux. Deux étapes
 ordre : (1) mesurer au GPU ce que vaut un donneur au CDR3 intact par rapport à un CDR3
 permuté (gratuit en soumission) ; (2) ne tester l'acceptation qu'en live, sur peu
 d'époques, quand le propriétaire aura tranché la réinscription.
+
+## 102. Le lot `replay_check` : le surrogate écarte les ratages sans classer le haut, et nous sommes à −0,06 du champ (4 décembre 2026)
+
+70 séquences, 135 min sur 2× T4 (1,9 min/séquence), zéro échec.
+`results/scores_nanobody_replay_check.csv`, journal `results/boltzgen_replay_check.log`.
+Lecture : `scripts.build_replay_check_batch --analyse`, seuils écrits avant le run (§99).
+Trois bras par époque rejouée : les choix du replay (`top1_given`), puis dans un pool fidèle
+au live (avec HMMER) le meilleur selon un surrogate qui voit l'identité V et J
+(`top1_pool`) et un tirage au hasard (`random_pool`).
+
+### Les cinq lectures pré-enregistrées, telles que le script les rend
+
+| lecture | seuil | mesuré | verdict écrit |
+|---|---|---|---|
+| 1. ρ(prédit, mesuré) sur les choix du replay | ≥ 0,50 classe ; < 0,30 non | **+0,299** (n = 23, IC 95 % bootstrap **[−0,07 ; +0,62]**) ; +0,368 avec le point extrême | ne classe pas |
+| 2. prédit − mesuré, médiane | > +0,03 : invalide | **+0,095** : prédit 0,806 → mesuré **0,714** | **valeur prédite invalide** |
+| 3. top1_pool − random_pool, 23 paires | moyenne > +0,014 **et** ≥ 17 victoires | moyenne **+0,062**, médiane +0,046, **14/23** | pas de valeur établie |
+| 4. mesuré − médiane du champ (19 époques) | ≥ −0,01 compétitif ; < −0,04 non | médiane **−0,099**, **0 win**, 0 époque au-dessus de la médiane | **non compétitif** |
+| 5. la porte V ≥ 82 coûte-t-elle du score | écart > 0,014 et p < 0,10 | écart +0,059, p = 0,006 | « la porte coûte du score » |
+
+**La lecture 5 est un faux positif, et c'est ma lecture qui est mal conçue, pas les
+données.** Elle compare les 6 choix qui échouent la porte aux 18 qui la passent. Or les 6
+sont **tous** des replis chimériques à CDR3 court (6-8), alors que les 18 sont dominés par
+des CDR3 longs qui mesurent moins : elle compare des niches, pas des séquences. Appariée par
+époque (choix illégal contre pool légal de la même époque, n = 5), la différence est
+**+0,002** : la porte ne coûte rien de détectable. J'aurais dû apparier par époque dès
+l'écriture ; le test à blanc du §99 attrapait le bruit, pas ce biais de structure.
+
+**La lecture 1 est sur le fil** : +0,299 contre un seuil à 0,30, avec un intervalle qui
+couvre de −0,07 à +0,62. Le verdict écrit est « ne classe pas » ; il serait malhonnête de le
+lire comme plus qu'« indistinguable de 0,3 ». Sur les **70** séquences (de 0,14 à 0,78) le
+ρ est **+0,477** : le surrogate classe à travers l'amplitude et mal dans le haut, ce qui est
+exactement la signature du §83.
+
+### Décomposition de la lecture 3 (exploratoire : le seuil de 0,5 est post hoc)
+
+Les écarts sont bimodaux. La moyenne de +0,062 est portée par six époques où le tirage au
+hasard tombe sur un candidat raté.
+
+| | époques | écart moyen top1 − hasard | le surrogate gagne |
+|---|---|---|---|
+| le hasard rate (mesuré < 0,5) | 6 | **+0,267** | **6 / 6** |
+| le hasard est correct (≥ 0,5) | 17 | **−0,010** (médiane 0,000) | 8 / 17 (Wilcoxon p = 0,46) |
+
+Le §98 avait formulé cela comme une conjecture écrite avant ce run (« dans une distribution
+large le surrogate sait écarter les mauvais »). Les données la soutiennent : **le surrogate
+est un écrémeur, pas un sélecteur**. Il évite les ratages, et dans la zone où le tirage est
+déjà correct il ne bat pas le hasard. Un cas contraire : en 26675 (CDR3 5) son choix mesure
+0,309 contre 0,710 pour le hasard.
+
+### Où l'on est par rapport au champ
+
+Ce qu'un pipeline qui **mesure** ses candidats soumettrait, ici le meilleur des 2-3 bras
+mesurés par époque : médiane de (meilleur mesuré − médiane du champ) = **−0,062** sur 20
+époques ; **1 époque sur 20** au-dessus de la médiane du champ (26663 : 0,780 contre 0,778) ;
+**0 win**. Le live mesure ~15 candidats par époque, donc c'est un plancher, mais ce sont des
+valeurs mesurées. Étant donné qu'on mesure 3 candidats ici et ~15 en production, ce lot ne
+dit **pas** ce que vaut un best-of-15 mesuré.
+
+**Exploratoire, et c'est le résultat le plus actionnable : l'écart dépend de la longueur de
+CDR3.**
+
+| | époques | écart médian (top1_pool − médiane du champ) | étendue |
+|---|---|---|---|
+| CDR3 6-13 | 8 | **−0,058** | −0,097 à −0,015 |
+| CDR3 ≥ 14 | 10 | **−0,162** | −0,326 à −0,066 |
+
+ρ(longueur, écart) = −0,49 (n = 19), **−0,76 sans l'époque 26675**. Le champ, lui, est plat
+en longueur (médianes de 0,776 à 0,818). Le mécanisme est inconnu et l'effectif est petit
+(8 contre 10) : à confirmer sur d'autres époques avant d'en faire une règle. Mais l'ordre de
+grandeur compte : sur les meilleures niches nous sommes à 0,015 de la médiane et à ~0,04 du
+meilleur du champ ; sur les longues, à 0,15-0,2.
+
+### Ce que les deux faits les plus nets disent ensemble
+
+1. **Les choix du replay se sont effondrés là où le §97 les croyait au sommet.** 26685,
+   26686 et 26687 étaient prédits à 0,49, 0,81 et 0,78 ; ils mesurent **0,23, 0,21 et
+   0,22**. En 26686 (IGHV3-23, CDR3 21), le pipeline live avait mesuré 0,754 pour sa
+   soumission, alors que les trois choix de ce lot dans la même niche mesurent 0,21, 0,47 et
+   0,20. **Mesurer beaucoup de candidats a trouvé ce que faire confiance au premier du
+   surrogate n'a pas trouvé** : cela rejoint le levier que l'ETAT nommait « le GPU vaut
+   environ deux fois le substitut » (§4 d'ETAT), qu'aucun lot n'avait rouvert depuis.
+2. **Le repli chimérique n'est pas le maillon faible** que le §99 laissait craindre. Avec les
+   vraies portes, ses choix mesurent 0,72, 0,76, 0,70, 0,78 (époques 26663, 26665, 26667,
+   26669, CDR3 6-7) et 0,71 (26681), soit comparables à l'archive-edit à CDR3 moyen. Ses
+   pools sont petits (6 à 523) et sa variance est grande (26675 : 0,31 contre 0,71 pour le
+   hasard), mais ce n'est pas la voie perdante qu'on a présentée.
+
+### Limites
+
+Un seul run, 23 époques, 2-3 mesures par époque. La lecture 3 n'a la puissance que pour un
+grand effet (§99). La décomposition en deux régimes et l'effet de la longueur de CDR3 sont
+**post hoc** et doivent être confirmés. Le bruit de mesure est de ±0,013 ; les écarts qui
+comptent ici (0,06 à 0,27) lui sont très supérieurs, sauf ceux de l'ordre de 0,01-0,02.

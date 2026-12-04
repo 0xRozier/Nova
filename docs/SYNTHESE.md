@@ -1,7 +1,7 @@
 # Synthèse — où en est le projet, ce qui est établi, ce qui a été retiré
 
 *Mise à jour le 4 décembre 2026. À lire en premier. `FINDINGS.md` reste le
-journal complet (101 sections, chronologique, **les erreurs y sont conservées
+journal complet (102 sections, chronologique, **les erreurs y sont conservées
 exprès**) ; ce fichier-ci dit ce qui tient aujourd'hui. `ETAT.md` est la passation
 technique (environnement, pièges, code).*
 
@@ -24,7 +24,8 @@ soumission. La cible vivante est P05231 (interleukine-6, structure 4O9H) depuis 
 | refusées | 26674 et 26675 (jamais notées, **raison inconnue**) | §100 |
 | meilleure mesure locale légale | 0,754 (26686, CDR3 21 ; pas de verdict validateur connu) | §95 |
 | le champ (22 époques) | gagnant moyen **0,823** (0,811-0,839), médiane **0,796**, p10 0,772 | §93 |
-| notre écart au gagnant | **−0,07 à −0,20** selon la mesure | §93, §95 |
+| meilleur des 2-3 candidats **mesurés** par époque, contre la médiane du champ | médiane **−0,062** sur 20 époques ; **1** époque sur 20 au-dessus de la médiane ; **0 win** | §102 |
+| … selon la longueur de CDR3 (exploratoire) | CDR3 6-13 : **−0,058** ; CDR3 ≥ 14 : **−0,162** | §102 |
 
 **A-t-on avancé ?** Oui sur ce qui se mesure, non sur la compétitivité.
 
@@ -101,6 +102,8 @@ famille, ou famille bimodale).
 |---|---|---|
 | les ρ de validation croisée sont des **majorants** | croisé 0,26 et 0,66 → prospectif **0,145** les deux fois | §83, §89 |
 | surrogate entraîné sur l'archive, test sur 3 330 séquences du champ | ρ prospectif **0,28** (0,25-0,32 ; 0,34 sur toute l'archive) | §98 |
+| sur les **choix du replay**, mesurés par BoltzGen | prédit **0,806** → mesuré **0,714** ; ρ +0,299 (IC 95 % −0,07 à +0,62) ; sur les 70 séquences ρ +0,477 | §102 |
+| **le surrogate est un écrémeur, pas un sélecteur** | quand le hasard tombe sur un ratage (< 0,5) il gagne 6/6 (+0,267) ; quand le hasard est correct il ne bat pas le hasard (8/17, −0,010, p = 0,46). *Exploratoire* | §102 |
 | **valeur réelle du meilleur de N** selon ce surrogate | +0,013 (+0,28 σ) dès N ≈ 30, puis **décroît** (+0,010 à N = 1000) ; la valeur *prédite*, elle, monte de +0,034 | §98 |
 
 *Portée du §98.* Le test est dans la distribution du **champ** (σ 0,047, tout au-dessus
@@ -114,8 +117,10 @@ lot `replay_check` (§5).
 |---|---|---|
 | `archive-edit` (séquence entière d'archive, intérieur du CDR3 permuté, CDR1/2 diversifiés) rend des soumissions **légales** | iiptm 0,63-0,75 live, contre 0,387 pour le meilleur légal d'avant | §90, §94 |
 | permuter l'intérieur d'un CDR3 est **réel mais sans direction** | σ = 0,060 (10× le bruit), moyenne signée −0,004 (38 permutations) | §90 |
+| le repli chimérique, avec les vraies portes, n'est pas le maillon faible | CDR3 6-7 : choix mesurés **0,70-0,78** (26663, 26665, 26667, 26669), comparables à l'archive-edit moyen ; mais pools de 6 à 523 et grande variance (26675 : 0,31 contre 0,71 pour le hasard) | §102 |
 | avec les **vraies portes** (HMMER), pools de 3 000 candidats | archive-edit : **2 294-3 000 valides** (15 époques) ; repli chimérique : **0-1 221** (6 en 26663, **0 en 26679**) | §99 |
 | donc la couverture réelle | **15 époques sur 23** par le chemin éprouvé ; 8 de repli de qualité inconnue ; 1 sans aucun candidat légal | §99 |
+| la porte V ≥ 82 ne coûte rien de mesurable | appariée par époque, +0,002 (n = 5) ; l'écart « brut » de +0,059 comparait des niches différentes | §102 |
 | l'identité V est un levier à double tranchant | dans l'archive conforme, ρ(identité V, iiptm) = **−0,45** (V 82-84 : 0,737 ; 84-86 : 0,583 ; 86-90 : 0,290) | §92 |
 | le plafond n'est pas la couche 1 | les 4 317 séquences d'archive **conformes** ont une médiane **0,724**, mieux que les non conformes (0,649) | §91 |
 
@@ -154,6 +159,7 @@ La colonne de droite dit où lire la correction.
 | « le validateur n'appelle jamais le moteur de recherche, la règle CDR3 ≥ 85 % n'existe pas » (§54) | sa conclusion pratique tient (aucune falaise), son raisonnement est faux : `nanobody_validity.py` l'appelle ; la règle est dans le code mais pas dans les verdicts | §101 |
 | « 26/26 époques jouables » (§96) | validation légère sans HMMER ; 15/23 avec les vraies portes | §99 |
 | « gap fermé de +0,040, 4 wins sur 26 » (§97) | valeurs *prédites* du meilleur de 3 000 ; les 4 wins échouent la couche 1 | §98, §99 |
+| « la porte V ≥ 82 coûte du score » (lecture 5 du lot `replay_check`, p = 0,006) | **faux positif de ma lecture** : elle comparait 6 choix chimériques à CDR3 court à 18 choix dominés par des CDR3 longs. Appariée par époque : +0,002 | §102 |
 | « le hill-climbing fonctionne (+0,008/pas) » (ETAT, §95) | écarts de valeurs prédites en replay ; non mesuré | §98 |
 | « 26674 et 26675 : refusées pour identité ≥ 95 % » (§94) | venait d'un journal du pod ; leur identité entière est **0,944 et 0,937** et leur Jaccard 0,755 et 0,609 : aucune règle de diversité ne les explique | §100 |
 
@@ -161,13 +167,20 @@ La colonne de droite dit où lire la correction.
 
 ## 5. Ce qui reste ouvert
 
-**Le lot `replay_check`** (70 séquences, `notebooks/kaggle_replay_check.ipynb`, ~2 h 30
-sur T4×2) attend son passage sur Kaggle. Il tranche, avec des seuils écrits avant :
-(1) le surrogate classe-t-il les candidats du générateur ; (2) la valeur prédite du
-replay est-elle une estimation du score ; (3) **dans un même pool, le meilleur selon
-le surrogate bat-il le hasard** (test causal) ; (4) où sont nos candidats mesurés par
-rapport à la médiane du champ ; (5) la porte V ≥ 82 coûte-t-elle du score.
-*Puissance :* 23 paires, un effet du surrogate sous ~0,03 est invisible.
+**Le lot `replay_check` a tourné (§102).** 70 séquences, 135 min. Verdict des lectures
+écrites d'avance : la valeur prédite du replay est **invalide** (0,806 prédit, 0,714
+mesuré) ; nous sommes **non compétitifs** (−0,062 de la médiane pour le meilleur de 2-3
+mesures, 0 win) ; le surrogate **n'est pas établi** comme sélecteur, et la décomposition
+exploratoire dit qu'il écarte les ratages sans classer le haut. Une de mes lectures
+(la porte V) était un faux positif. **Non répondu : ce que vaut un best-of-15 mesuré**, car
+ce lot ne mesure que 2-3 candidats par époque.
+
+**La suite qui découle des données, sans TAO : le « shadow mining » (§102).** Rejouer des
+époques passées sur un pod Lium avec la pile complète, mesurer 30 à 60 candidats par époque
+et les comparer, **dans le même run BoltzGen**, aux vraies soumissions des concurrents
+(`scripts/observe.py` sait le faire, mais il appelle l'ancien générateur `propose`, pas
+`archive-edit`). Ce montage répond aux deux questions ouvertes (la profondeur de mesure,
+et les niches où l'on peut gagner) sans se réinscrire.
 
 **La règle de doublon : le code du validateur ne s'applique pas dans ses verdicts.**
 Le guide amont dit « Jaccard 5-mer ≥ 0,9 contre les ~50 meilleures » ; le code que les
@@ -259,6 +272,7 @@ texte, pas relues en entier.*
 | §99 | **les vraies portes vident le repli chimérique** | ✅ |
 | §100 | **les gagnants ne montent pas de lignée visible** | ✅ |
 | §101 | **le moteur du validateur, exécuté** | ✅ |
+| §102 | **le lot `replay_check` : écrémeur, pas sélecteur ; −0,06 du champ** | ✅ (lecture 5 : faux positif, corrigé dans la section) |
 
 ---
 
