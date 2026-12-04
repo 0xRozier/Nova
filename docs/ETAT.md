@@ -17,8 +17,16 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 99 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 100 sections, dans l'ordre
 chronologique.
+
+**§100 : « les gagnants font du hill-climbing » n'est pas soutenu sur la cible
+vivante.** Mesuré sur 26 époques : les gagnants ne sont pas plus proches d'un
+ancêtre que les non-gagnants (+0,000) et leur ancêtre n'est jamais leur propre
+soumission. La prémisse du §94 tombe. Et la règle de doublon CDR3 ≥ 0,85 que le
+générateur applique ne correspond à aucune falaise observée (≥ 0,95 : 86 %
+notées pour 82 % de base) — cause inconnue, à trancher en exécutant le moteur de
+recherche du filtre amont avant de rien relâcher.
 
 **§99 : la couverture « 26/26 » du §96 est un artefact de validation.** Avec les
 vraies portes, le repli chimeric rend de 0 à 1 221 candidats légaux (6 en 26663,

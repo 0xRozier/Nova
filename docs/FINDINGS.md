@@ -7686,6 +7686,13 @@ des donneurs IGHV3-43 est faible (v_identity ~83-84%).
 
 ## 94. Hill-climbing inter-epochs : ledger de lignée et biais du tirage (2 décembre 2026)
 
+> **Note du 4 décembre (§100).** La prémisse de cette section — « les top miners font
+> du hill-climbing » — a été mesurée sur la cible vivante et n'est **pas soutenue** :
+> les gagnants ne sont pas plus proches d'un ancêtre que les non-gagnants (écart
+> +0,000), et leur ancêtre n'est jamais leur propre soumission. Le §20 la tirait de
+> 63 gagnants de l'ancienne cible, avec un contrôle mal posé. Le « ~50 époques
+> d'avance » ci-dessous n'est sourcé nulle part.
+
 ### Le constat
 
 Les §20 et §93 montrent que les top miners font du **hill-climbing** : ils
@@ -8259,3 +8266,110 @@ donnent une erreur-type de ~0,015 sur la moyenne ; un effet du surrogate sous
 ~0,03 n'est pas distinguable de zéro. Le lot ne tranche que d'un effet **grand**,
 ce qui est celui qu'on attend dans un pool large (les 2 pools les plus étalés,
 26685 et 26687, ont un écart prédit top − hasard de 0,27 et 0,42).
+
+## 100. Les gagnants ne montent pas une lignée sur la cible vivante, et la règle de doublon n'est pas celle qu'on modélise (4 décembre 2026)
+
+Données : `scripts.fetch_submissions` sur les époques 26663-26665 et 26690-26722
+(36 époques, 1 668 soumissions), jointes aux scores de l'archive HF du
+4 décembre. `scripts/winners_behaviour.py` et `scripts/dup_rule_acceptance.py`,
+CPU seul. Les lectures de la première étaient écrites avant de regarder.
+
+### Pourquoi cette mesure
+
+Le §20 a conclu « les gagnants remontent une lignée » sur 63 gagnants de
+l'**ancienne cible** (Q9NZQ7). Le §94 en a fait la prémisse du hill-climbing du
+mineur (« les top miners reprennent leur meilleur CDR3, en mutent un tiers, ne
+gardent que ce qui monte »), et le §94 ajoute « ~50 époques d'avance », un chiffre
+que je n'ai trouvé sourcé nulle part. Rien de comparable n'avait été mesuré sur
+P05231, et la conclusion a été répétée comme un fait, y compris par moi.
+
+Le contrôle du §20 était de plus mal posé : il compare « gagnant → son *plus
+proche* ancêtre » (0,667) à « deux séquences *au hasard* » (0,333). Le plus proche
+voisin parmi des milliers a toujours une similarité plus haute qu'une paire au
+hasard, gagnant ou non. Le bon témoin est le plus proche ancêtre des
+**non-gagnants de la même époque**.
+
+### Résultat : la lignée n'est pas ce qui distingue les gagnants
+
+26 époques lisibles (≥ 10 époques d'historique, ≥ 8 soumissions notées) :
+
+| lecture | seuil écrit d'avance | mesuré | verdict |
+|---|---|---|---|
+| 1. gagnant plus proche d'un ancêtre que les non-gagnants | écart médian ≥ +0,10 et > 0 dans ≥ 70 % des époques | **+0,000**, positif dans 42 % ; médianes 0,791 contre 0,788 | **non soutenu** |
+| 2. ancêtre du même mineur | ≥ 40 % et ≥ 2× les non-gagnants | **0 %** des 12 gagnants à ancêtre dans la fenêtre (2 % des autres) | **non soutenu** |
+| 3. taille du pas | description | similarité médiane au plus proche ancêtre **0,872** | — |
+
+Robustesse : avec le vrai critère de victoire (meilleur rang-somme des dix
+métriques, non le seul iiptm), l'écart est encore +0,000, positif dans 38 % des
+époques, Wilcoxon unilatéral p = 0,099.
+
+Ce que cela dit, et ne dit pas. **Tout le champ** est proche de séquences
+antérieures (similarité médiane 0,788 pour les non-gagnants aussi) : éditer une
+séquence d'archive est le comportement de tout le monde, pas le trait des
+gagnants. Et le plus proche ancêtre d'un gagnant n'est jamais sa propre
+soumission antérieure. Cela ne montre pas qu'ils ne font pas de hill-climbing ; il
+se peut qu'ils en fassent sur des séquences que je ne vois pas (candidats testés
+sur GPU puis écartés). Cela montre que **la signature « lignée du gagnant » que le
+§20 a lue sur Q9NZQ7 n'existe pas sur P05231**, et que le mineur ne doit pas en
+être déduit.
+
+### Ce qui est établi sur qui gagne
+
+36 époques, 36 victoires (plus haut iiptm), réparties sur **5 dépôts** :
+thomasvangurp 12, saon-miner 11, uchiha0818 7, QTTECH2023 5, nikola-stan 1. Mais
+**27 hotkeys distincts** : chaque opérateur fait tourner plusieurs UIDs, et les
+victoires tournent entre eux. Ce n'est pas un fait sur le comportement de montée,
+c'est un fait sur la structure du champ : peu d'opérateurs, chacun avec plusieurs
+tirages par époque.
+
+### Un résultat de côté, et il est actionnable : la règle de doublon
+
+`propose_from_archive` rejette tout candidat à CDR3 ≥ 85 % d'identité avec un CDR3
+d'archive (`cdr3_is_novel`), d'après `is_duplicate` amont. Sur le pool de 26678,
+cela retire 706 candidats sur 3 000. Or parmi les soumissions **réellement
+déposées**, la part notée ne tombe pas à 0,85 :
+
+| CDR3 vs plus proche ancêtre | n | notées |
+|---|---|---|
+| < 0,60 | 180 | 86 % |
+| 0,80-0,85 | 122 | 88 % |
+| 0,85-0,90 | 72 | 81 % |
+| 0,90-0,95 | 21 | 81 % |
+| ≥ 0,95 | 58 | **86 %** |
+
+Taux de base : 82 % (811 séquences). **Aucune falaise à 0,85**, même à ≥ 0,95.
+
+**Je n'explique pas pourquoi, et j'ai testé deux mécanismes qui échouent.**
+(a) Le préfiltre k-mer du filtre amont (`SearchConfig.coarse_filter` : Jaccard
+5-mer ≥ 0,30, ≥ 3 k-mers partagés, 500 candidats) ne ramène un voisin que s'il
+passe ce seuil ; mais seuls 37 des 151 « jumeaux » le sont sous 0,30 (notés à
+97 %), et les 114 autres, qui auraient été retrouvés, sont notés à 78 %.
+(b) Le retard de l'archive HF que le validateur indexe : les jumeaux **anciens**,
+donc indexés, sont notés à **88 %**, et ceux qui sont à la fois anciens **et**
+retrouvables (n = 56) à **84 %**.
+
+Limites : « non notée » n'est pas « refusée pour doublon » (couche 1,
+développabilité et époques non encore notées y entrent ; la référence est 82 %,
+pas 100 %). Et la similarité est la nôtre, positionnelle sur les CDR3 de
+`regions()` ; le validateur extrait ses CDR avec son propre code
+(`_extract_cdrs_for_records`), dont les bornes peuvent différer d'un résidu.
+**Ce qui n'est pas fait, et qui trancherait : exécuter le moteur de recherche du
+filtre lui-même** (sous-module `NOVA-nanobody-filter`, commit `fe2d586`) sur
+quelques soumissions acceptées à CDR3 ≥ 0,95 et voir ce qu'il en dit.
+
+**Conséquence, conditionnelle.** Si le validateur n'applique pas ce rejet, notre
+générateur se prive à tort de 23 % de son pool et se force à des mutations de CDR3
+qui coûtent du score (§98 : c'est précisément ce que les permutations dégradent).
+Mais je ne recommande pas de le relâcher avant d'avoir exécuté le vrai moteur :
+un candidat refusé est une époque perdue, et ce dépôt n'a jamais soumis assez
+pour estimer ce taux.
+
+### Ce que ça retire
+
+- La prémisse du §94 (« les gagnants font du hill-climbing, le mineur doit le
+  copier ») n'est pas soutenue sur la cible vivante. Le ledger de lignée du mineur
+  (`nova_lab/lineage.py`) reste un mécanisme raisonnable en soi — mesuré en
+  BoltzGen en live, il est valide — mais **il ne reproduit pas un comportement
+  démontré des gagnants**.
+- Ma recommandation du 4 décembre de « partir des meilleures séquences du champ »
+  reposait sur cette prémisse. Elle tombe avec elle.
