@@ -1,7 +1,7 @@
 # Synthèse — où en est le projet, ce qui est établi, ce qui a été retiré
 
 *Mise à jour le 4 décembre 2026. À lire en premier. `FINDINGS.md` reste le
-journal complet (104 sections, chronologique, **les erreurs y sont conservées
+journal complet (105 sections, chronologique, **les erreurs y sont conservées
 exprès**) ; ce fichier-ci dit ce qui tient aujourd'hui. `ETAT.md` est la passation
 technique (environnement, pièges, code).*
 
@@ -179,12 +179,7 @@ ce lot ne mesure que 2-3 candidats par époque.
 
 **Ce que le §103 ajoute : un écart d'opérateur d'édition, à tester sans sélection.** Le champ mute CDR3, CDR1/2 et charpente (3 / 4 / 6) et garde le score ; nous ne mutons que le CDR3 et le perdons. La réserve : leurs enfants sont probablement choisis après mesure. Un lot apparié (mêmes parents, trois opérateurs, aucune sélection) le tranche.
 
-**Le lot d'édition appariée (§104) est construit et attend son passage.** 78 séquences,
-`notebooks/kaggle_edit_operators.ipynb`, ~2 h 30. Trois faits sont déjà établis par la
-construction : notre opérateur n'est faisable que sur **17 %** des parents réalistes (**0 %**
-pour CDR3 ≤ 12, parce que le budget V vaut 0 pour 90 % d'entre eux) ; une édition étalée au
-hasard passe la porte V dans **0,00 %** des cas ; et celle du champ, à sa composition mesurée,
-n'est légale que dans 0,06 à 15 % des propositions. Lecture et seuils écrits d'avance.
+**Le lot d'édition appariée (§104-§105) est mesuré.** Copier la forme des éditions du champ (B) ne préserve **pas** le score sans sélection (médiane −0,098, σ 0,174, 19 % d'effondrés) ; notre opérateur A est serré mais à −0,083 ; laisser le CDR3 intact (B0) coûte moins (−0,057 ; 7/9 parents). Hors effondrés, A et B sont identiques (−0,083). L'effondrement suit la difficulté de la porte V (post hoc). Conclusion : le levier est la profondeur de mesure, pas l'opérateur.
 
 **La suite qui découle des données, sans TAO : le « shadow mining » (§102).** Rejouer des
 époques passées sur un pod Lium avec la pile complète, mesurer 30 à 60 candidats par époque
@@ -283,7 +278,8 @@ texte, pas relues en entier.*
 | §99 | **les vraies portes vident le repli chimérique** | ✅ |
 | §100 | **les gagnants ne montent pas de lignée visible** | ✅ |
 | §101 | **le moteur du validateur, exécuté** | ✅ |
-| §104 | **le lot d'édition appariée : construit, trois faits de faisabilité, lecture écrite** | ✅ (en attente de mesure) |
+| §104 | le lot d'édition appariée : construit, trois faits de faisabilité, lecture écrite | ✅ |
+| §105 | **le lot d'édition appariée mesuré : B ne préserve pas, CDR3 intact coûte moins** | ✅ (post hoc signalé) |
 | §103 | **les grappes de quasi-clones, et les éditions réparties du champ** | ✅ (exploratoire ; réserve de sélection) |
 | §102 | **le lot `replay_check` : écrémeur, pas sélecteur ; −0,06 du champ** | ✅ (lecture 5 : faux positif, corrigé dans la section) |
 

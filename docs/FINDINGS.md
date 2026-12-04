@@ -8774,3 +8774,63 @@ Parents : 9, tous dans une bande étroite (0,78-0,84) et au plancher V. Un seul 
 B est un modèle de la **composition** des éditions du champ, pas de leurs choix de position
 (qu'on ne peut pas observer) : s'il échoue, cela dit que cette forme ne suffit pas, pas que le
 champ ne fait rien de mieux.
+
+
+## 105. Le lot d'édition appariée, mesuré : copier la forme des éditions du champ ne préserve pas le score, mais laisser le CDR3 intact coûte deux fois moins (4 décembre 2026)
+
+Lot du §104, 78 séquences notées en 164 min (`results/scores_nanobody_edit_operators.csv`).
+Lectures et seuils écrits avant le run ; ci-dessous le verdict tel que le script le rend,
+puis ce que les données brutes y ajoutent.
+
+### Résultat (δ = iiptm enfant − iiptm du parent re-mesuré dans le même run)
+
+| | n | médiane δ | σ | à ±0,03 | sous −0,10 | effondrés (< 0,5) |
+|---|---|---|---|---|---|---|
+| champ (§103) | 498 | −0,004 | 0,037 | 70 % | 1 % | — |
+| A (notre opérateur) | 15 | −0,083 | 0,032 | 7 % | 33 % | 0 |
+| B (forme du champ) | 27 | −0,098 | 0,174 | 4 % | 44 % | 5 (19 %) |
+| B0 (B sans toucher au CDR3) | 27 | −0,057 | 0,167 | 30 % | 33 % | 4 (15 %) |
+
+0. **Instrument** : parents re-mesurés, écart médian à l'archive −0,011 (seuil 0,027) → passe.
+2. **B préserve-t-il le score ? NON** (médiane < −0,05). Verdict pré-enregistré : copier la
+   forme des éditions du champ ne suffit pas ; leur avantage est de mesurer et de trier.
+3. B contre A, apparié : −0,072, B gagne 2/5 → indécis (peu de puissance, comme prévu).
+4. **B0 contre B, apparié sur 9 parents : +0,053, B0 gagne 7/9 → le CDR3 intact apporte.**
+
+### Ce que les données brutes ajoutent (exploratoire, non pré-enregistré)
+
+- **La queue d'effondrement est ce qui rend σ énorme.** Hors effondrés (< 0,5) : A −0,083
+  (σ 0,032), B −0,083 (σ 0,064), B0 −0,046 (σ 0,048, 35 % à ±0,03). Les médianes de A et B
+  sont **identiques** une fois la queue retirée : la forme du champ n'est pas pire que la nôtre
+  dans le cas typique, elle est plus risquée.
+- **L'effondrement suit la difficulté de la porte V** : corrélation de Spearman entre
+  nombre d'essais nécessaires et score, ρ = −0,40 (p = 0,003) ; avec la distance de Hamming
+  ρ = −0,33 (p = 0,02), sur B et B0 (n = 54). Médiane d'essais 1 227 pour les effondrés contre 733.
+  Lecture plausible : quand le budget V est serré, la porte ne laisse passer que des
+  combinaisons qui satisfont l'identité sans respecter la structure. À confirmer ; la porte
+  V n'est qu'un filtre d'identité, pas de repliement.
+- **Les effondrements se concentrent sur 4 parents** (2, 3, 5, 7 ; CDR3 de 9 à 17) ; les
+  parents 0, 1, 4, 6, 8 n'en ont pratiquement pas. Nombre trop faible pour dire pourquoi.
+- **Aucun bras ne reproduit le champ** : le meilleur enfant de B0 est à +0,013 du parent, la
+  médiane du meilleur-des-3 par parent est −0,029 (B0), −0,065 (A), −0,080 (B). Le champ, lui,
+  a −0,004 en médiane sur ses enfants *retenus*.
+
+### Lecture
+
+1. Sans sélection, aucune de nos formes d'édition n'atteint la tolérance du champ. Cela
+   renforce le §103 : leur avantage vient pour une part de la mesure et du tri, qu'on ne
+   peut pas réduire à un opérateur plus doux.
+2. Le tri est **bon marché pour la queue** : le surrogate écarte les ratages (6/6, §102),
+   et un effondré à 0,2 est un ratage évident. Écarter les effondrés ramène B0 à −0,046 ;
+   cela reste sous le champ, et ne dit rien du haut du classement.
+3. Le levier qui reste est la **profondeur de mesure** (shadow mining, §102), pas
+   l'opérateur. Variante utile si on y retourne : CDR3 intact (B0) comme opérateur par
+   défaut pour les CDR3 courts, où A est infaisable (0 % pour CDR3 ≤ 12, §104).
+
+### Limites
+
+9 parents dans une bande étroite (0,76-0,82), tous au plancher V ; un seul run ; B n'a pour
+filtre que la porte d'identité V (pas de filtre de repliement) ; les chiffres « hors
+effondrés » et la corrélation avec les essais sont **post hoc** ; la lecture 3 a peu de
+puissance. Ce lot ne dit pas que le champ n'a pas un meilleur opérateur : il dit que la forme
+de composition seule ne suffit pas.
