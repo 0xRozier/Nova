@@ -8680,3 +8680,97 @@ n = 18-21 pour nos éditions ; ~43 % seulement des soumissions ont un parent pro
 Les gagnants (n = 36) ne se distinguent pas par leur profil d'édition (3 / 4 / 6, comme les
 autres) ni par la part de parents proches (44 % contre 43 %). Leur parent est un peu plus
 haut (médiane 0,812 contre 0,798, n = 16 contre 482 : trop petit pour conclure).
+
+## 104. Le lot d'édition appariée : construit, lecture écrite avant le run, et trois faits établis par la construction (4 décembre 2026)
+
+`scripts/build_edit_operators_batch.py`, `inputs/kaggle_edit_operators.csv`,
+`notebooks/kaggle_edit_operators.ipynb` (run `edit_operators`). 78 séquences, ~2 h 30 sur
+2× T4. **Pas encore mesuré** : cette section consigne la construction et les lectures.
+
+### La question
+
+Le §103 a trouvé que les éditions du champ (~13 substitutions réparties en 3 / 4 / 6 sur
+CDR3 / CDR1-2 / FR1-3) préservent le score (−0,004, σ 0,037), et que les nôtres (CDR3 seul)
+le perdent (−0,04 à −0,11, σ 0,13-0,16). Mais les enfants du champ sont probablement triés
+après mesure. Ce lot sépare « opérateur doux » de « opérateur qui trie » : mêmes parents,
+aucune sélection, tout mesuré dans **un seul run**.
+
+### Les bras
+
+9 parents (compliants, iiptm 0,78-0,84, identité V < 84 : le profil des parents du champ,
+dont 92 % sont au plancher), re-mesurés dans le run comme référence de chaque enfant.
+
+| bras | opérateur | parents |
+|---|---|---|
+| **A** | le nôtre, tel que `propose_from_archive` l'applique (mutations conservatives du CDR3, puis CDR1/2 dans le budget V) : 8 substitutions, **CDR3 seul** | G1 : 5 parents que A sait éditer |
+| **B** | celui du champ : 3 mutations de CDR3 + 10 de la région V (CDR1/2 et FR1-3), composition mesurée sur le champ (49 % coûteuses, 27 % retours au germinal, 25 % libres), CDR1/2 surpondérés : 13 substitutions, profil mesuré **3 / 5 / 5** | G1 et G2 |
+| **B0** | comme B, **CDR3 intact** : 10 substitutions, profil **0 / 4 / 6** | G1 et G2 |
+
+G2 = 4 parents à CDR3 court (9, 10, 12, 13) que notre opérateur **ne sait pas éditer** :
+c'est là que nous sommes le plus près du champ (§102) et là que nous ne jouons pas. Trois
+enfants par parent et par bras ; ce sont les **premiers candidats légaux dans l'ordre de
+génération** : aucun tri, aucun surrogate.
+
+### Trois faits établis par la construction (CPU, sans GPU)
+
+**1. Notre opérateur est mécaniquement limité.** Il n'est faisable sur un parent que si
+`intérieur du CDR3 + budget V ≥ ceil(0,055 × longueur) + 1`, avec un budget V
+`int((identité V − 82,5) × 0,98)`. Sur 520 parents réalistes (compliants, 0,78-0,84) :
+
+| | |
+|---|---|
+| budget V = 0 | **90 %** |
+| éditables par notre opérateur | **17 %** |
+| … pour CDR3 ≤ 12 | **0 %** (CDR3 13-14 : 4-11 % ; CDR3 ≥ 15 : 100 %) |
+
+La docstring de `propose_nanobody.py` (« the framework is left alone so the V gene call
+survives ») a une conséquence qu'elle ne dit pas : sur un parent au plancher V, notre
+générateur ne peut rien faire d'autre que muter le CDR3, et sur un CDR3 court il ne peut
+rien faire du tout. C'est la cause mécanique de l'échec d'`archive-edit` sur les CDR3
+courts, que le §95 attribuait à un manque de positions mutables.
+
+**2. Une édition étalée au hasard est impossible sous le plancher V.** Dix mutations de la
+région V placées uniformément passent la porte V dans **0,00 %** des cas sur 8 des 9 parents
+(0,03 % sur le neuvième, qui a 1,0 point de marge). Le champ y arrive, donc il choisit ses
+positions : cohérent avec les 51 % de mutations V sur des positions déjà non germinales,
+pour 17 % attendus au hasard (§103).
+
+**3. À la composition du champ, la porte V filtre très fort.** Pour obtenir 3 enfants
+légaux de l'opérateur B il faut de **20 à 5 140 propositions** selon le parent, soit un
+rendement de **0,06 % à 15 %** (15 % pour le seul parent à 83,7 d'identité V, 0,06-1,2 %
+pour les autres). Notre opérateur A en produit 3 en 3. **Les enfants du champ sont donc déjà
+sélectionnés sur l'identité V avant toute mesure BoltzGen.** Cela n'invalide pas le test
+(B est filtré de la même façon que A, sur la même porte), mais cela veut dire que « l'opérateur
+du champ » est en réalité « générer largement, garder ce qui passe la porte V », ce que
+notre générateur ne fait pas : il construit un candidat légal en une proposition.
+
+### Les lectures, écrites avant le run (δ = iiptm(enfant) − iiptm(parent re-mesuré))
+
+| | seuil |
+|---|---|
+| 0. instrument | \|médiane (parent re-mesuré − archive)\| ≤ 0,027 ; sinon seules les comparaisons internes tiennent |
+| 1. profil par bras | médiane, σ, part à ±0,03, part sous −0,10, à lire contre le champ (−0,004 ; 0,037 ; 70 % ; 1 %) |
+| 2. **B préserve-t-il ?** | **OUI** si médiane ≥ −0,02 **et** σ ≤ 0,06 **et** ≥ 50 % à ±0,03 ; **NON** si médiane < −0,05 |
+| 3. B contre A (apparié, G1) | B meilleur si contraste moyen ≥ +0,03 et B gagne ≥ 4 parents sur 5 ; A ~ B si \|contraste\| < 0,02 |
+| 4. B0 contre B (apparié, 9 parents) | le CDR3 intact apporte si contraste moyen ≥ +0,02 et B0 gagne ≥ 6 parents sur 9 |
+
+**Verdicts.** Ils dépendent d'abord de la lecture 2, qui est la question. OUI et B meilleur
+que A : l'opérateur du champ, copié, préserve le score sans sélection ; notre générateur a un
+défaut de conception. OUI sans avantage établi sur A : l'écart du §103 n'est pas la
+sélection seule. NON : copier la forme des éditions du champ ne suffit pas ; leur avantage
+est de mesurer et de trier, et le levier est la profondeur de mesure (shadow mining).
+
+**Puissance, à ne pas oublier.** La lecture 2 juge B seul et a de la puissance (σ attendu
+0,03 contre un seuil à 0,06). La lecture 3 n'en a que peu : avec 5 parents appariés et un
+σ de A de 0,12-0,16, l'erreur-type du contraste moyen est ~0,05, donc un effet de 0,04-0,06
+n'est pas distinguable de zéro. Vérifié à blanc sur le vrai lot : quand les trois bras ont
+la **même** loi (−0,08, σ 0,12), la lecture 3 affiche « B meilleur, +0,079, 4/5 parents »
+par pur bruit. D'où l'ordre de priorité des verdicts, et l'honnêteté sur ce qu'un
+« indécis » vaut ici.
+
+### Limites
+
+Parents : 9, tous dans une bande étroite (0,78-0,84) et au plancher V. Un seul run. L'opérateur
+B est un modèle de la **composition** des éditions du champ, pas de leurs choix de position
+(qu'on ne peut pas observer) : s'il échoue, cela dit que cette forme ne suffit pas, pas que le
+champ ne fait rien de mieux.

@@ -22,7 +22,7 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 103 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 104 sections, dans l'ordre
 chronologique.
 
 **§100 : « les gagnants font du hill-climbing » n'est pas soutenu sur la cible
@@ -433,7 +433,13 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
    surrogate iiptm, donc la sélection se faisait sur PSH seul (médiane 0,335
    vs 0,572 avec surrogate). À corriger avant redéploiement.
 
-9. **Fait (§102) : le lot `replay_check` a été mesuré. Prochaine étape : le shadow
+9. **À faire en premier : passer le lot d'édition appariée (§104)** sur Kaggle
+   (`notebooks/kaggle_edit_operators.ipynb`, run `edit_operators`, ~2 h 30, T4×2). Il sépare
+   « l'opérateur du champ est doux » de « le champ trie après mesure », et teste si on peut
+   enfin éditer les CDR3 courts. Lecture : `python -m scripts.build_edit_operators_batch
+   --analyse results/scores_nanobody_edit_operators.csv --batch inputs/kaggle_edit_operators.csv`.
+
+   **Fait (§102) : le lot `replay_check` a été mesuré. Prochaine étape : le shadow
    mining sur Lium, sans se réinscrire.** Résultat : prédit 0,806 → mesuré 0,714 ;
    meilleur des 2-3 mesures par époque à **−0,062** de la médiane du champ, 0 win ;
    le surrogate **écarte les ratages** (6/6) mais **ne classe pas le haut** (8/17,
@@ -463,7 +469,7 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | fichier | rôle |
 |---|---|
 | `docs/SYNTHESE.md` | **à lire en premier** : l'état, ce qui est établi, ce qui est retiré |
-| `docs/FINDINGS.md` | le journal, 103 sections, chronologique, erreurs conservées |
+| `docs/FINDINGS.md` | le journal, 104 sections, chronologique, erreurs conservées |
 | `docs/DEPLOY.md` | remonter l'environnement local, secrets |
 | `docs/LIUM_DEPLOY.md` | déployer sur un pod Lium GPU (2×RTX4090), pièges documentés |
 | `nova_lab/config.py` | cible, structure, site, seuils ; `PREVIOUS_NANOBODY` garde l'ancienne |

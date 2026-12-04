@@ -1,7 +1,7 @@
 # Synthèse — où en est le projet, ce qui est établi, ce qui a été retiré
 
 *Mise à jour le 4 décembre 2026. À lire en premier. `FINDINGS.md` reste le
-journal complet (103 sections, chronologique, **les erreurs y sont conservées
+journal complet (104 sections, chronologique, **les erreurs y sont conservées
 exprès**) ; ce fichier-ci dit ce qui tient aujourd'hui. `ETAT.md` est la passation
 technique (environnement, pièges, code).*
 
@@ -179,6 +179,13 @@ ce lot ne mesure que 2-3 candidats par époque.
 
 **Ce que le §103 ajoute : un écart d'opérateur d'édition, à tester sans sélection.** Le champ mute CDR3, CDR1/2 et charpente (3 / 4 / 6) et garde le score ; nous ne mutons que le CDR3 et le perdons. La réserve : leurs enfants sont probablement choisis après mesure. Un lot apparié (mêmes parents, trois opérateurs, aucune sélection) le tranche.
 
+**Le lot d'édition appariée (§104) est construit et attend son passage.** 78 séquences,
+`notebooks/kaggle_edit_operators.ipynb`, ~2 h 30. Trois faits sont déjà établis par la
+construction : notre opérateur n'est faisable que sur **17 %** des parents réalistes (**0 %**
+pour CDR3 ≤ 12, parce que le budget V vaut 0 pour 90 % d'entre eux) ; une édition étalée au
+hasard passe la porte V dans **0,00 %** des cas ; et celle du champ, à sa composition mesurée,
+n'est légale que dans 0,06 à 15 % des propositions. Lecture et seuils écrits d'avance.
+
 **La suite qui découle des données, sans TAO : le « shadow mining » (§102).** Rejouer des
 époques passées sur un pod Lium avec la pile complète, mesurer 30 à 60 candidats par époque
 et les comparer, **dans le même run BoltzGen**, aux vraies soumissions des concurrents
@@ -276,6 +283,7 @@ texte, pas relues en entier.*
 | §99 | **les vraies portes vident le repli chimérique** | ✅ |
 | §100 | **les gagnants ne montent pas de lignée visible** | ✅ |
 | §101 | **le moteur du validateur, exécuté** | ✅ |
+| §104 | **le lot d'édition appariée : construit, trois faits de faisabilité, lecture écrite** | ✅ (en attente de mesure) |
 | §103 | **les grappes de quasi-clones, et les éditions réparties du champ** | ✅ (exploratoire ; réserve de sélection) |
 | §102 | **le lot `replay_check` : écrémeur, pas sélecteur ; −0,06 du champ** | ✅ (lecture 5 : faux positif, corrigé dans la section) |
 
@@ -290,6 +298,7 @@ texte, pas relues en entier.*
 | lancer un lot sur Kaggle | `scripts/build_boltzgen_notebook.py`, puis **`scripts/verify_boltzgen_notebook.py`** |
 | construire le lot en attente | `scripts/build_replay_check_batch.py` (lectures écrites dans son docstring) |
 | mesurer le surrogate en prospectif | `scripts/prospective_surrogate_check.py` |
+| construire / lire le lot d'édition appariée | `scripts/build_edit_operators_batch.py` |
 | mesurer le comportement du champ | `scripts/winners_behaviour.py`, `scripts/dup_rule_acceptance.py`, `scripts/edit_operators.py` |
 | exécuter le moteur du validateur (résultat : `data/measurements/filter_search.csv`) | `scripts/run_filter_search.py` |
 | savoir contre quelle cible un fichier de scores a été noté | `nova_lab/provenance.py` |
