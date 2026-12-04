@@ -1,7 +1,7 @@
 # Synthèse — où en est le projet, ce qui est établi, ce qui a été retiré
 
 *Mise à jour le 4 décembre 2026. À lire en premier. `FINDINGS.md` reste le
-journal complet (109 sections, chronologique, **les erreurs y sont conservées
+journal complet (110 sections, chronologique, **les erreurs y sont conservées
 exprès**) ; ce fichier-ci dit ce qui tient aujourd'hui. `ETAT.md` est la passation
 technique (environnement, pièges, code).*
 
@@ -282,6 +282,7 @@ texte, pas relues en entier.*
 | §101 | **le moteur du validateur, exécuté** | ✅ |
 | §104 | le lot d'édition appariée : construit, trois faits de faisabilité, lecture écrite | ✅ |
 | §108 | sélection dirigée, gen1 mesurée (reproduit §105) ; gen2 construite | ✅ |
+| §110 | lot de profondeur B0 construit ; prédiction écrite : non compétitif (ancres sous le meilleur du champ 9/9) | 🕘 en attente de mesure |
 | §109 | **sélection dirigée, gen2 mesurée : DEGRADE, la boucle B0 ne tient pas** | ✅ |
 | §107 | **sélection dirigée par la mesure : lot gen1 construit (gen2 après), lectures écrites** | ✅ (en attente de mesure) |
 | §106 | **shadow mining : lot de mesure profonde construit, lectures écrites, réglage/test séparés** | ✅ (en attente de mesure) |

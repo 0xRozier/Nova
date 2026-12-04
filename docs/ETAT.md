@@ -22,7 +22,7 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 109 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 110 sections, dans l'ordre
 chronologique.
 
 **§100 : « les gagnants font du hill-climbing » n'est pas soutenu sur la cible
@@ -471,7 +471,7 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | fichier | rôle |
 |---|---|
 | `docs/SYNTHESE.md` | **à lire en premier** : l'état, ce qui est établi, ce qui est retiré |
-| `docs/FINDINGS.md` | le journal, 109 sections, chronologique, erreurs conservées |
+| `docs/FINDINGS.md` | le journal, 110 sections, chronologique, erreurs conservées |
 | `docs/DEPLOY.md` | remonter l'environnement local, secrets |
 | `docs/LIUM_DEPLOY.md` | déployer sur un pod Lium GPU (2×RTX4090), pièges documentés |
 | `nova_lab/config.py` | cible, structure, site, seuils ; `PREVIOUS_NANOBODY` garde l'ancienne |

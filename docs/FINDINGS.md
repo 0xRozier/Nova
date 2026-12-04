@@ -8978,3 +8978,28 @@ disent le contraire :
 
 Conséquence : la piste « éditions plus petites » est retirée. Reste l'écart de coût par édition, que
 seul le tri par la mesure semble combler chez le champ, et donc la profondeur (§102, §106).
+
+
+## 110. Lot de profondeur B0 : construit, et sa lecture annonce déjà un résultat probable (4 décembre 2026)
+
+**Lot** (`scripts/build_depth_batch.py`, `inputs/depth_batch.csv` et 4 morceaux `*_partK.csv`,
+`notebooks/kaggle_depth1..4.ipynb`, scores attendus `results/scores_nanobody_depth1..4.csv`) : 9 époques
+de réglage (rang pair du §106), par époque les 4 meilleurs parents de l'archive dans la niche (gène V et
+longueur de CDR3 imposés) et jusqu'à 32 enfants B0 légaux, plus 1 ancre (le meilleur parent, re-mesuré).
+257 séquences, 4 morceaux de 53 à 68 (~2 h chacun sur 2 T4), rangés par profondeur : chaque morceau
+couvre toutes les époques. Lectures et seuils dans la docstring, testés sur des réponses plantées.
+Les époques à parents trop contraints par le plancher V n'ont que 16 à 24 enfants (60 000 propositions
+sans enfant légal pour 5 parents sur 36) ; la profondeur commune lisible est donc **16**.
+
+**Ce que dit déjà le lot avant d'être mesuré** (arithmétique sur des valeurs connues, pas un résultat) :
+le meilleur parent de la niche vaut 0,739 à 0,810 en iiptm d'archive, contre un **meilleur du champ de
+0,811 à 0,833** : l'ancre est sous le meilleur du champ dans **9 époques sur 9** (de −0,013 à −0,074,
+médiane ≈ −0,03). Un enfant B0 perd −0,054 en médiane et son meilleur-de-16 est attendu à ~parent
+(§109 : +0,001 en rééchantillonnage, ≤ +0,04 en queue normale). Pour battre le meilleur du champ il
+faudrait donc une queue haute très au-delà de ce que gen1 et gen2 ont montré. **Prédiction écrite
+avant le run : 0 à 1 victoire sur 9, verdict « non compétitif »**, et la lecture 5 (le parent compte)
+dira que le levier est la niche ou le parent. Si le run contredit, la prédiction est fausse et
+c'est le résultat.
+
+**Limite de méthode (rappel)** : parents tirés de l'archive entière, sans coupure à l'époque ; le lot est
+donc favorisé, ce qui rend un « non compétitif » plus fort, pas plus faible.
