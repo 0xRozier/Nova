@@ -8957,3 +8957,24 @@ la règle de doublon, qui reste inexpliquée (§101).
 
 **Limites.** 9 lignées, une génération de sélection, B0 filtré par la seule porte d'identité V, un
 seul run par génération.
+
+
+### Erratum au §109 (4 décembre 2026) : « des éditions plus petites » n'est pas un levier
+
+J'avais écrit que nos enfants « doivent s'éloigner de ≥ 5-6 substitutions des séquences antérieures,
+ce qui est précisément ce qui coûte », et que des éditions plus petites restaient ouvertes. Les données
+disent le contraire :
+- Sur les 811 soumissions du champ passées dans le moteur du validateur (`data/measurements/filter_search.csv`,
+  22 époques), **aucune** n'a une identité entière ≥ 0,95 avec une séquence antérieure (0 sur 811,
+  maximum < 0,95). Le champ ne soumet jamais dans cette zone ; on ne sait pas si c'est parce qu'elle
+  est refusée ou évitée. Un rejeu ne peut pas l'éclairer : aucune soumission réelle n'y est observée.
+- Nos enfants B0 ont 10 substitutions ; les éditions du champ en ont ~12,8 en médiane (§103). Nous
+  ne sommes pas plus loin de nos parents que le champ. La différence est ce que les éditions
+  **coûtent** (−0,054 chez nous sans tri, −0,004 chez eux, tri compris), pas leur taille.
+- Les quasi-clones à ~2 substitutions du §103 sont des frères d'une **même époque** : ils ne
+  s'excluent pas mutuellement. C'est la loterie multi-UID, pas un opérateur plus doux.
+- Le drapeau de doublon par CDR3 (« même clonotype ») touche 49 soumissions sur 811 et **40 sont
+  notées** (82 %) comme les autres : il n'a pas de coût observable. Ce n'est pas notre contrainte.
+
+Conséquence : la piste « éditions plus petites » est retirée. Reste l'écart de coût par édition, que
+seul le tri par la mesure semble combler chez le champ, et donc la profondeur (§102, §106).
