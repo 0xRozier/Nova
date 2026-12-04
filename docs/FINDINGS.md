@@ -8896,3 +8896,22 @@ sur des réponses plantées (`tests/test_evolution_batch.py`).
 **Limites.** 9 lignées, une seule génération de sélection ; B0 n'est filtré que par la porte
 d'identité V ; puissance : un effet de 0,03 est détectable, un effet de 0,01 ne l'est pas ; les
 parents sont tous au plancher V. Rien n'est soumis, aucun wallet, aucune chaîne.
+
+
+## 108. Sélection dirigée, génération 1 mesurée : elle reproduit le §105, la génération 2 est construite (4 décembre 2026)
+
+`results/scores_nanobody_evolution1.csv` : 54 séquences en 115 min (2,1 min/séquence).
+
+- **Lecture 0** : écart médian des parents re-mesurés à l'archive 0,011 (seuil 0,027) → l'instrument tient.
+- **Lecture 1** : 45 enfants B0, médiane (enfant − parent) hors effondrés **−0,054** (σ 0,042), 4 effondrés
+  sur 45 (9 %, §105 : 15 %) → **reproduit le §105** (intervalle pré-enregistré [−0,08 ; −0,02]).
+- Descriptif, non pré-enregistré : le meilleur enfant dépasse son parent dans **2 lignées sur 9**
+  (+0,016 et +0,001) ; best-of-5 médian ≈ −0,019. Le meilleur de 5 reste donc, en général, sous son
+  parent : choisir par la mesure ne suffit pas, à ce stade, à compenser la perte de l'opérateur.
+  La lecture qui le tranche est celle de la génération 2 (lectures 3 à 5), pas celle-ci.
+
+**Génération 2 construite** (`inputs/evolution_gen2.csv`, 72 séquences : 9 meilleurs + 9 témoins
+re-mesurés, 3 petits-enfants chacun ; `notebooks/kaggle_evolution2.ipynb`, ~2 h 30). Le meilleur de
+chaque lignée vaut 0,750-0,800 en gen1, le témoin 0,650-0,770 ; ces valeurs sont re-mesurées dans
+la passe 2 pour séparer sélection et bruit (malédiction du gagnant). Les lectures sont celles du §107,
+inchangées. Scores attendus : `results/scores_nanobody_evolution2.csv`.
