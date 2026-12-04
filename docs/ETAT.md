@@ -1,5 +1,10 @@
 # Où en est le projet
 
+> **Pour l'état des connaissances (ce qui est établi, ce qui a été retiré), lire
+> d'abord [`SYNTHESE.md`](SYNTHESE.md).** Ce fichier-ci est la passation technique :
+> environnement, pièges, code. Il a été corrigé le 4 décembre sur les points où il
+> reprenait des valeurs prédites pour des mesures (§95-§97).
+
 Passation pour le prochain agent. Mis à jour le 2026-12-03, branche
 `claude/eloquent-feynman-ipdup2`.
 
@@ -351,9 +356,9 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | la permutation du CDR3 à 0,70-0,79 | **impossible à poser** : 0 séquence sur 311 au-dessus de 0,45 sur cette cible | §90 |
 | archive-edit avec CDR3 court (≤5) | iiptm 0,258 — le CDR3 est trop court pour lier | 1er déc. |
 | archive-edit avec CDR3 moyen-long (10-20) | **ouvert** : iiptm 0,63-0,75 live, en dessous du champ (0,80) | 1-2 déc. |
-| hill-climbing inter-epochs (lineage) | fonctionne (+0,008/pas) mais 10× sous le gap au champ | §94, §95 |
-| replay offline du générateur | **opérationnel** : 26/26 epochs jouables avec chimeric fallback | §95-96 |
-| CDR3 ≤ 7 / V genes rares | **récupérés** via chimeric fallback : 10 epochs, médiane 0,779 | §96 |
+| hill-climbing inter-epochs (lineage) | mécanisme en place, **efficacité non mesurée** (les deltas du replay sont des valeurs prédites) ; la prémisse « les gagnants le font » n'est **pas soutenue** sur la cible vivante | §98, §100 |
+| replay offline du générateur | outil en place, mais **sans les portes du validateur** (HMMER absent) : ses valeurs sont prédites, pas mesurées | §98, §99 |
+| CDR3 ≤ 7 / V genes rares | repli chimérique : **0 à 1 221 candidats légaux** sur 3 000 (6 en 26663, 0 en 26679) ; qualité réelle inconnue | §99 |
 
 ---
 
@@ -409,13 +414,14 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
    passe au générateur, et met à jour le ledger après BoltzGen si amélioration.
    Testé live (2 déc, 2 epochs soumis), puis arrêté (pod stoppé, dereg).
 
-7. **Fait (§95-96) : replay offline + chimeric fallback.** `replay_epochs.py`
-   rejoue toutes les epochs en mode cpu. `archive_cutoff` empêche la triche.
-   Résultat baseline : 12/22 jouables, médiane 0,770, gap −0,031.
-   **Chimeric fallback (§96)** : quand archive-edit échoue (CDR3 ≤ 7, V rare),
-   `propose()` chimeric prend la relève. Résultat : **26/26 jouables**, médiane
-   0,767, meilleur placement **place 7** (epoch 26672, chimeric, iiptm 0,811).
-   Bug `pool_by_framework = None` corrigé dans `propose_nanobody.py`.
+7. **Fait, mais ses chiffres sont à lire avec le §98 et le §99 (§95-96) :
+   replay offline + chimeric fallback.** `replay_epochs.py` rejoue les epochs en
+   mode cpu et `archive_cutoff` empêche la triche. **Les « 26/26 jouables »,
+   « médiane 0,767 » et « place 7 » sont des valeurs prédites par le surrogate,
+   calculées sans `check_sequence`** : sans HMMER, `propose_from_archive` la saute
+   et `featurize` rend NaN à l'identité V et J. Avec les vraies portes : 15 époques
+   sur 23 par archive-edit, 8 par repli (pools de 6 à 1 221), 1 sans candidat.
+   Bug `pool_by_framework = None` corrigé dans `propose_nanobody.py` (réel).
 
 8. **Le GPU, confirmé par l'expérience.** 2×RTX4090 sur Lium ($1,04/h) scorent
    ~15 candidats par epoch en 4,5 min chacun (BoltzGen). Le pipeline complet
@@ -426,8 +432,12 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
    surrogate iiptm, donc la sélection se faisait sur PSH seul (médiane 0,335
    vs 0,572 avec surrogate). À corriger avant redéploiement.
 
-9. **Prochaine étape : fermer le gap iiptm.** Le champ est à 0,798, nous à
-   0,767 (prédit). Les leviers restants, par priorité :
+9. **Prochaine étape : mesurer avant de construire.** Le champ est à 0,796 de
+   médiane ; notre meilleure mesure légale est 0,754 et notre seul score validateur
+   0,643. **Passer le lot `replay_check` sur Kaggle** (§98, §99) avant toute
+   autre chose : il dit si le surrogate sert dans le pool du générateur et où
+   sont nos candidats mesurés. Les leviers ci-dessous restent valables mais
+   aucun n'est démontré :
    - **Inclure le surrogate iiptm dans le déploiement** — il est entraîné, il
      manquait sur le pod. Impact estimé : le pod sélectionnait sur PSH, qui
      mesure un iiptm médian de 0,335.
@@ -435,8 +445,9 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
      live : archive-edit d'abord, chimeric si échec. Risque : le J pairing
      échoue pour CDR3 ≤ 8 et les candidats pourraient être rejetés par
      `check_sequence()` on-chain. À mesurer sur le pod avec HMMER.
-   - **Ne re-register que quand** le replay montre un win rate > 0 et que le
-     pipeline est complet (surrogate + fallback + pool frais).
+   - **Ne pas se réinscrire sur le critère « win rate > 0 en replay »** : ce
+     critère est rempli par une valeur prédite (§98). Se réinscrire engage du
+     TAO, ce qui est la décision du propriétaire.
 
 ---
 
@@ -444,7 +455,8 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 
 | fichier | rôle |
 |---|---|
-| `docs/FINDINGS.md` | le journal, 96 sections, chronologique |
+| `docs/SYNTHESE.md` | **à lire en premier** : l'état, ce qui est établi, ce qui est retiré |
+| `docs/FINDINGS.md` | le journal, 100 sections, chronologique, erreurs conservées |
 | `docs/DEPLOY.md` | remonter l'environnement local, secrets |
 | `docs/LIUM_DEPLOY.md` | déployer sur un pod Lium GPU (2×RTX4090), pièges documentés |
 | `nova_lab/config.py` | cible, structure, site, seuils ; `PREVIOUS_NANOBODY` garde l'ancienne |

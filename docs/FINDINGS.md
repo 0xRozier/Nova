@@ -156,6 +156,8 @@ repliait tout trois fois.
 
 ## 3. La PSH ne se prédit pas depuis la séquence
 
+> [statut] ⛔ **Partiellement remplacé.** La mesure de PSH de cette section venait d'un DSSP qui ne tournait pas : notre échelle *est* celle du validateur, le bruit vaut 1,74 et non 4,01 (§43).
+
 Testé sur 205 PSH mesurées :
 
 | Indicateur | Spearman |
@@ -213,6 +215,8 @@ Corrélation longueur/PSH : **+0,81**. Et nous ne choisissons pas la longueur.
 ---
 
 ## 3bis. La tension structurelle : nous gagnons là où nous ne sommes pas admis
+
+> [statut] ⛔ **Partiellement remplacé.** Mesures de PSH faites avec le DSSP cassé du §43.
 
 C'est le résultat le plus important de tout le projet.
 
@@ -277,6 +281,8 @@ est en grande partie le nôtre (`scripts/psh_by_length.py`).
 ---
 
 ## 3ter. Le seuil PSH plat de 89 est faux tel que nous l'appliquons
+
+> [statut] ⛔ **Retiré.** « La PSH ne se calibre pas, rupture à 96 » était un artefact d'installation (§43).
 
 Mesure directe, `results/psh_by_length.csv` : 120 séquences que les validateurs
 ont **acceptées**, profilées par notre propre TNP, regroupées par la longueur de
@@ -848,6 +854,8 @@ contre le champ actuel est de zéro victoire sur 35 époques.
 
 ## 11. La conception BoltzGen contrainte : testée, et elle ne transfère pas
 
+> [statut] ⛔ **Retiré.** La population comparée n'avait pas de cystéine canonique : protéines cassées (§55).
+
 Lancée sur Kaggle (2×T4), 20 designs, pipeline complet en 5 étapes sans échec :
 design 775,7 s + inverse_folding 33,1 s + folding 1099,6 s + analysis 39,4 s +
 filtering 15,0 s ≈ **32 min**. Données : `results/boltzgen_design_attempt1.csv`.
@@ -1113,6 +1121,8 @@ de se tromper de 0,137.
 ---
 
 ## 14. Trois CDR conçus au lieu d'un : réfutation nette
+
+> [statut] ⛔ **Retiré.** « Réfutation nette » comparait le greffage à des designs sans pont disulfure (§55).
 
 > **RETIRÉ le 16 novembre (§55).** Les 150 designs de cette section n'ont
 > **aucune cystéine** — le pont disulfure canonique Cys23-Cys104 a été détruit
@@ -1446,6 +1456,8 @@ acquis avant ces 34 mesures.
 
 ## 19. Le verdict : la règle d'unicité est bien le plafond. Cinquième hypothèse réfutée.
 
+> [statut] ⛔ **Retiré.** « La règle d'unicité est le plafond » est fausse : généralisation hâtive (§20, §21).
+
 34 séquences, 52 min de GPU, 1,5 min/séquence — le chiffre du budget d'époque
 est confirmé une troisième fois (design 1231 s, pliage 1794 s, analyse 53 s).
 Mesures dans `data/measurements/minimal2_gpu_scores.csv`.
@@ -1531,6 +1543,8 @@ pas pour trier. Aucune soumission n'est justifiée en l'état, et aucun TAO ne
 doit être engagé.
 
 ## 20. Non. Les gagnants ne font pas de conception *de novo* — ils remontent une lignée.
+
+> [statut] ⛔ **Prémisse non soutenue sur la cible vivante.** Mesuré sur 63 gagnants de l'ancienne cible avec un contrôle mal posé (plus proche voisin contre paire au hasard). Refait sur P05231 : les gagnants ne sont pas plus proches d'un ancêtre que les autres (§100).
 
 Avant d'engager quoi que ce soit dans le *de novo*, une mesure gratuite :
 **comment les gagnants satisfont-ils la règle d'unicité ?** Pour chacun des 63
@@ -4146,6 +4160,8 @@ ce que le test sur 200 000 hashes prédisait et que le terrain confirme.
 
 ## 52. La conception BoltzGen est bornée à 0,39 — [la borne est retirée, voir §55] — et le goulot n'est pas le générateur, c'est le débit de notation
 
+> [statut] ⛔ **Retiré en partie.** La borne de 0,39 vient de designs sans cystéine (§55). La moitié sur le greffage tient.
+
 Le §14 avait réfuté la conception à trois CDR en la comparant au greffage. Il
 laissait deux hypothèses ouvertes, dont « conception libre à grande échelle :
 cohérent avec le `--num_designs` typiquement 10 000 du CLI — mais 10 000
@@ -4510,6 +4526,8 @@ mémoire, sur cette époque et sur l'échelle du validateur, notre meilleur gref
 honnête lit 0,726 et le meilleur rival 0,788.
 
 ## 57. Nous perdons la moitié « confiance » et gagnons la moitié « interaction » : place 3 sur 5, 2 rivaux battus
+
+> [statut] ⛔ **Retiré.** « Place 3 sur 5 » : un candidat sur 120, ne se reproduit pas (§58, §61).
 
 > **RETIRÉ le 18 novembre (§61).** Renoté dans un second run, le candidat de
 > cette section lit 0,709 au lieu de 0,741 et ne bat plus aucun rival : les
@@ -5994,6 +6012,8 @@ Carnet régénéré à 518 kB, vérificateur vert.
 
 ## 77. L'instrument ne lit pas la liaison. Les quatre lectures du §74, telles qu'écrites.
 
+> [statut] ⚠️ **Rétabli par le §92 après un doute (§91).** Le chiffre « 0,004 de déplacement par permutation » est retiré : σ = 0,060 sur 14 donneurs (§90).
+
 85 séquences, 167 min sur 2× T4, zéro échec. Preuve :
 `results/scores_nanobody_calibration.csv`. Les seuils étaient fixés au §74 avant
 le run ; voici leur confrontation, dans l'ordre.
@@ -6155,6 +6175,8 @@ séquences à charpente identique), et c'est ce qui rend les 1 065 requêtes dé
 payées précieuses.
 
 ## 78. Le substitut réentraîné sur ce que le score est vraiment : ρ 0,58
+
+> [statut] ⛔ **Retiré.** Le ρ 0,58 et le « facteur 100 » étaient de l'amplitude, pas de la prédiction (§83).
 
 `scripts/train_score_surrogate.py`, `tests/test_score_surrogate.py`. Le §77 a
 montré que le rang-somme est une mesure en quatre copies et qu'il ne suit pas la
@@ -6832,6 +6854,8 @@ parce qu'elles étaient les mêmes nombres.
 
 ## 87. `design_ptm` : la métrique qui transfère, se prédit, et porte un seuil
 
+> [statut] ⛔ **Fermé par le §89.** Le prédicteur de `design_ptm` ne généralise pas (prospectif +0,145).
+
 Trouvé en répondant à une objection du propriétaire : si les dix métriques sont
 documentées et mesurables, qu'ont marqué les gagnants sur chacune ? Je ne
 l'avais jamais décomposé, et mon mot « boîte noire » masquait cette question.
@@ -7078,6 +7102,8 @@ referment pas l'écart.
 
 ## 90. Le lot `scramble` : 40 séquences payées sur une prémisse vide, et ce que les 16 autres ont quand même appris
 
+> [statut] ⚠️ **Corrigé en cours de section** : le « record 0,4457 » n'est pas soumettable (identité V 79,6 < 82).
+
 56 séquences, 110,4 min sur 2× T4, zéro échec.
 `results/scores_nanobody_scramble.csv`, journal
 `results/boltzgen_scramble.log`. Lecture exécutée par
@@ -7299,6 +7325,8 @@ historique qui a servi à choisir une séquence porte la cible vivante.** C'est
 gratuit, c'est automatisable, et ça vient de coûter une heure de GPU.
 
 ## 91. L'instrument n'a jamais été étalonné sur la cible vivante, et l'archive dit que le champ note trois fois plus haut que nous
+
+> [statut] ⛔ **Remplacé par le §92.** L'instrument n'est pas déprimé : il reproduit le validateur à ρ +1,000 sur les séquences conformes.
 
 Trouvé en construisant le lot du §92, sans dépenser une requête : le vivier du
 générateur exige l'archive publique de la cible, et cette archive est une table
@@ -7783,6 +7811,8 @@ existants.
 
 ## 95. Replay offline et diagnostic du générateur (3 décembre 2026)
 
+> [statut] ⛔ **Valeurs prédites, sans les portes du validateur.** Voir §98 (prédit contre réel) et §99 (couverture réelle).
+
 ### Contexte
 
 Le pod Lium est arrêté, le miner est deregistered (UID 48 perdu). L'epoch
@@ -7913,6 +7943,8 @@ Avant de re-register :
 
 ## 96. Le fallback chimeric récupère toutes les epochs inaccessibles (3 décembre 2026)
 
+> [statut] ⛔ **Retiré.** « 26/26 époques jouables » venait d'une validation légère sans HMMER : 15 époques sur 23 avec les vraies portes (§99).
+
 ### Contexte
 
 Le §95 montrait 45 % des epochs inaccessibles au générateur archive-edit
@@ -8019,7 +8051,9 @@ FR4 du framework survivront. Le taux de survie est inconnu — à mesurer.
 
 ---
 
-## §97 — Passer tous les candidats valides au surrogate (2024-12-03)
+## 97. Passer tous les candidats valides au surrogate (3 décembre 2026)
+
+> [statut] ⛔ **Retiré.** « Gap fermé, 4 wins sur 26 » est la valeur *prédite* du meilleur de 3 000 ; les 4 wins échouent la couche 1 (§98, §99).
 
 ### Contexte
 
