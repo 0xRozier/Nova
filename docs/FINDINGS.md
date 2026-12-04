@@ -8194,3 +8194,68 @@ Sur les séquences du lot, mesurées par BoltzGen sur P05231 :
 
 Ne pas relancer de pod avant d'avoir cette mesure : 26 séquences, ~1 h sur
 2× T4, contre ~0,88 $/h de pod payés pour des soumissions notées en dernier.
+
+## 99. Avec les vraies portes, le repli chimeric ne couvre pas 26/26 époques (4 décembre 2026)
+
+Construction de `inputs/kaggle_replay_check.csv` (`scripts.build_replay_check_batch`),
+CPU seul, aucune requête GPU. Pools générés **avec HMMER**, donc avec la
+`check_sequence` complète du live (V ≥ 82, J ≥ 86, hallmarks, CDR3 non doublon).
+
+### Le fait
+
+Le §96 annonçait « 26/26 époques jouables », avec par exemple 2 424 candidats
+valides sur CDR3 = 5 et 2 956 sur CDR3 = 6. Ces chiffres venaient de la validation
+**légère** du replay (longueur et acides aminés seulement, §98). Avec les portes
+réelles, sur 3 000 candidats générés par époque :
+
+| époque | niche | chemin | candidats valides |
+|---|---|---|---|
+| 26663 | IGHV3-74, CDR3 7 | repli chimeric | **6** |
+| 26665 | IGHV3-23, CDR3 7 | repli chimeric | 202 |
+| 26667 | IGHV3-7, CDR3 6 | repli chimeric | 523 |
+| 26669 | IGHV3-48, CDR3 6 | repli chimeric | 147 |
+| 26675 | IGHV3-66, CDR3 5 | repli chimeric | 504 |
+| **26679** | IGHV3-74, CDR3 6 | repli chimeric | **0** |
+| 26681 | IGHV3-66, CDR3 8 | repli chimeric | 350 |
+| 26682 | IGHV3-43, CDR3 18 | repli chimeric | 1 221 |
+| 26683 | IGHV3-43, CDR3 14 | repli chimeric | 975 |
+| 15 autres | — | archive-edit | **2 294 à 3 000** |
+
+- **Aucune époque jouable par archive-edit ne pose de problème** : 15 pools de
+  2 294 à 3 000 candidats valides.
+- **Le repli chimeric rend 0 à 1 221 candidats**, de 6 (26663) à 0 (26679). Il ne
+  s'agit pas d'un détail de couverture : **26679 est l'une des quatre « wins » du
+  §97**, et elle n'a aucun candidat légal. Les quatre (26663, 26667, 26669, 26679)
+  sont des repli chimeric.
+- Le surrogate prédit pourtant ces pools petits très haut (médiane prédite
+  0,73-0,78), alors qu'il n'a été entraîné que sur des séquences d'archive et
+  qu'aucune n'est chimérique : c'est une extrapolation hors distribution. La greffe
+  chimérique a mesuré 0,338 au §68 et 0,194 au §77 (`keep_fw`). La mesure du lot
+  tranchera ; la prédiction ne vaut rien ici.
+
+### Une conséquence sur la couverture
+
+La couverture réelle n'est donc pas 100 %. Elle est de **15 époques sur 23** par le
+chemin éprouvé (archive-edit), plus **8 époques de repli** dont le pool va de 6 à
+1 221 candidats et dont la qualité réelle est inconnue, plus **une époque sans
+aucun candidat légal** (26679).
+
+### Ce que le lot mesure (lectures écrites avant le run, dans le docstring)
+
+70 séquences : les 24 choix du replay (`top1_given`), puis dans un pool fidèle au
+live le meilleur selon un surrogate qui voit l'identité V et J (`top1_pool`) et un
+tirage au hasard (`random_pool`), 23 époques chacun. Le couple `top1_pool` /
+`random_pool` est le test causal : même époque, même niche, même pool.
+
+Un défaut de ma première rédaction a été attrapé par un test à blanc **avant le
+run** : la lecture 5 (« la porte coûte-t-elle du score ») concluait à un coût sur
+des données sans aucun signal, parce qu'un écart de médianes entre 6 et 18
+séquences est un pile ou face. Elle exige maintenant un écart > 0,014 **et**
+Mann-Whitney p < 0,10 ; sinon « non établi ». Un test répète 40 tirages nuls et
+borne les faux coûts à 6.
+
+**Puissance, à ne pas oublier au moment de lire** : 23 paires d'écart-type ~0,05
+donnent une erreur-type de ~0,015 sur la moyenne ; un effet du surrogate sous
+~0,03 n'est pas distinguable de zéro. Le lot ne tranche que d'un effet **grand**,
+ce qui est celui qu'on attend dans un pool large (les 2 pools les plus étalés,
+26685 et 26687, ont un écart prédit top − hasard de 0,27 et 0,42).

@@ -66,11 +66,13 @@ LECTURES PRE-ENREGISTREES (ecrites avant le run, seuils compris).
      « win »). Les epoques sans donnee de champ (26685-26688) sont exclues et
      comptees a part. Repere : le seul score live, 0,643 a l'epoque 26673, etait
      a -0,16 de la mediane du champ.
-  5. Le prix de la porte. Sur top1_given, mediane de mesure pour les 18 choix qui
-     passent la couche 1 contre les 6 qui l'echouent. Si les 6 mesurent PLUS haut,
-     abaisser l'identite V sous 82 achete du score reel, et la porte coute
-     quelque chose ; sinon la porte ne coute rien et les 6 etaient des artefacts
-     de la valeur predite.
+  5. Le prix de la porte. Sur top1_given, les 6 choix qui echouent la couche 1
+     contre les 18 qui la passent. La porte coute du score si la mediane des 6
+     depasse celle des 18 de plus de 0,014 ET que Mann-Whitney unilateral donne
+     p < 0,10. Sinon : NON ETABLI — avec 6 contre 18, un ecart de medianes de
+     signe quelconque est ce que le hasard produit (verifie a blanc : la premiere
+     redaction de cette lecture, « les 6 mesurent plus haut », concluait a un
+     cout sur des donnees sans aucun signal).
 
 Usage :
     python -m scripts.build_replay_check_batch --out inputs/kaggle_replay_check.csv
@@ -84,7 +86,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
+from scipy.stats import mannwhitneyu, spearmanr
 
 from nova_lab import DATA_DIR, REPO_ROOT
 from nova_lab.config import NANOBODY_TARGET
@@ -101,6 +103,7 @@ RHO_RANKS, RHO_NOT = 0.50, 0.30
 CALIBRATION_BAD = 0.03
 RIVAL_GAP = 0.014
 WINS_FOR_SURROGATE = 17
+GATE_ALPHA = 0.10
 COMPETITIVE, MARGINAL = -0.01, -0.04
 
 ARMS = ("top1_given", "random_pool", "top1_pool")
@@ -318,11 +321,16 @@ def analyse(scores_path: str, batch_path: str, log=print) -> dict:
         ok = a[a["layer1"] == "ok"]["measured"]
         bad = a[a["layer1"] != "ok"]["measured"]
         if len(ok) and len(bad):
+            diff = float(bad.median() - ok.median())
+            pval = float(mannwhitneyu(bad, ok, alternative="greater").pvalue) if len(ok) > 1 and len(bad) > 1 else 1.0
+            costs = diff > RIVAL_GAP and pval < GATE_ALPHA
             res.update(reading5_legal=float(ok.median()), reading5_illegal=float(bad.median()),
-                       reading5_n=(len(ok), len(bad)))
+                       reading5_n=(len(ok), len(bad)), reading5_diff=diff, reading5_p=pval,
+                       reading5_costs=costs)
             log(f"5. PRIX DE LA PORTE : mediane mesuree {ok.median():.4f} pour les {len(ok)} qui passent "
-                f"la couche 1, {bad.median():.4f} pour les {len(bad)} qui l'echouent -> "
-                f"{'la porte coute du score' if bad.median() > ok.median() else 'la porte ne coute rien'}")
+                f"la couche 1, {bad.median():.4f} pour les {len(bad)} qui l'echouent "
+                f"(ecart {diff:+.4f}, Mann-Whitney p = {pval:.3f}) -> "
+                f"{'LA PORTE COUTE DU SCORE' if costs else 'cout non etabli'}")
     log("\n" + "=" * 60)
     for line in verdict(res):
         log(line)

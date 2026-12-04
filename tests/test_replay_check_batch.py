@@ -122,13 +122,32 @@ def test_a_surrogate_that_ranks_is_called_so(tmp_path):
     assert r["reading1_state"] == "classe" and r["reading1_rho"] > RHO_RANKS
 
 
-def test_the_price_of_the_gate_is_read_in_both_directions(tmp_path):
-    cost = analyse(*_lot(tmp_path, illegal_boost=0.08), log=quiet)
-    assert cost["reading5_illegal"] > cost["reading5_legal"]
+def test_the_price_of_the_gate_is_established_only_when_it_is_large_and_significant(tmp_path):
+    big = analyse(*_lot(tmp_path, illegal_boost=0.08), log=quiet)
+    assert big["reading5_costs"] is True and big["reading5_illegal"] > big["reading5_legal"]
     d = tmp_path / "free"
     d.mkdir()
     free = analyse(*_lot(d, illegal_boost=-0.08), log=quiet)
-    assert free["reading5_illegal"] < free["reading5_legal"]
+    assert free["reading5_costs"] is False
+
+
+def test_the_price_of_the_gate_is_not_called_on_noise(tmp_path):
+    """Le defaut de la premiere redaction : 6 contre 18, aucun signal, et pourtant « cout »."""
+    wrong = 0
+    for seed in range(40):
+        rng = np.random.default_rng(seed)
+        rows, scores = [], []
+        for i, e in enumerate(EPOCHS):
+            seq = f"N{seed}x{e}" + "A" * 90
+            rows.append(dict(sequence=seq, arm="top1_given", epoch=e, predicted_iiptm=0.8,
+                             layer1="V < 82" if i < 6 else "ok", field_med=0.8, field_best=0.83))
+            scores.append(dict(sequence=seq, design_iiptm=0.75 + 0.04 * rng.standard_normal()))
+        d = tmp_path / f"n{seed}"
+        d.mkdir()
+        pd.DataFrame(rows).to_csv(d / "b.csv", index=False)
+        pd.DataFrame(scores).to_csv(d / "s.csv", index=False)
+        wrong += analyse(str(d / "s.csv"), str(d / "b.csv"), log=quiet)["reading5_costs"]
+    assert wrong <= 6          # ~10 % attendu sous l'hypothese nulle, jamais la moitie
 
 
 def test_the_field_table_is_read_from_findings_96():

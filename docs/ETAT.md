@@ -17,8 +17,14 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 98 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 99 sections, dans l'ordre
 chronologique.
+
+**§99 : la couverture « 26/26 » du §96 est un artefact de validation.** Avec les
+vraies portes, le repli chimeric rend de 0 à 1 221 candidats légaux (6 en 26663,
+**0 en 26679**) ; 15 époques sur 23 seulement sont jouables par le chemin
+éprouvé. Le lot `inputs/kaggle_replay_check.csv` (70 séquences, carnet
+`notebooks/kaggle_replay_check.ipynb`, run `replay_check`) attend son passage GPU.
 
 **Avant d'agir sur les replays (§95-§97) : lire le §98.** Leur `design_iiptm`
 est la valeur *prédite* du meilleur de ~3 000 candidats, pas une mesure. Test
