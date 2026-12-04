@@ -22,7 +22,7 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 100 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 101 sections, dans l'ordre
 chronologique.
 
 **§100 : « les gagnants font du hill-climbing » n'est pas soutenu sur la cible
