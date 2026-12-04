@@ -8915,3 +8915,45 @@ re-mesurés, 3 petits-enfants chacun ; `notebooks/kaggle_evolution2.ipynb`, ~2 h
 chaque lignée vaut 0,750-0,800 en gen1, le témoin 0,650-0,770 ; ces valeurs sont re-mesurées dans
 la passe 2 pour séparer sélection et bruit (malédiction du gagnant). Les lectures sont celles du §107,
 inchangées. Scores attendus : `results/scores_nanobody_evolution2.csv`.
+
+
+## 109. Sélection dirigée, génération 2 mesurée : la boucle B0 dégrade, verdict DEGRADE (4 décembre 2026)
+
+`results/scores_nanobody_evolution2.csv` : 72 séquences en 133 min. Lectures et seuils du §107, inchangés.
+
+| lecture | résultat | verdict |
+|---|---|---|
+| 0 instrument | 0,011 (seuil 0,027) | passe |
+| 1 gen1 reproduit §105 | −0,054 hors effondrés | oui |
+| 2 malédiction du gagnant | +0,016 (seuil 0,01) | une partie de la sélection est du bruit |
+| 3 choisir par la mesure | contraste +0,023, le meilleur gagne 4/9 | **indécis** (ni ≥ +0,02 avec ≥ 6/9, ni < +0,01) |
+| 4 la boucle tient-elle | médiane −0,065 hors effondrés (seuil −0,03) ; meilleur petit-enfant > parent dans 2/9, gain médian −0,058 | **ne tient pas, ne monte pas** |
+| 5 cumul | meilleur descendant − parent −0,019, 3/9 lignées au-dessus | n'améliore pas |
+
+**Verdict pré-enregistré : DEGRADE.** La boucle B0 n'est pas viable telle quelle.
+
+Détails (descriptifs, non pré-enregistrés) :
+- **Effondrements** : 13 petits-enfants sur 54 sous 0,5 (24 %), contre 4 enfants sur 45 en gen1 (9 %).
+  La deuxième génération est donc plus fragile. Hypothèse non testée : les parents de gen2 sont des
+  enfants déjà au plancher d'identité V, ce qui laisse peu de mutations V légales et sûres.
+- **Le cumul de gen2 n'ajoute rien** : meilleur descendant −0,019 par rapport au parent, soit la même
+  valeur que le meilleur-de-5 de gen1 seul.
+- **La sélection par la mesure ne se distingue pas du bruit** : le contraste +0,023 est de l'ordre de
+  l'erreur-type attendue (~0,014 à 0,03), et la malédiction du gagnant (+0,016) en explique une
+  partie. La lignée 6 (témoin re-mesuré à 0,606) pèse sur le contraste.
+- Les mesures de gen1 sont reproduites en gen2 à ~0,02 près pour les parents re-mesurés (valeur gen1
+  moins re-mesure : médiane +0,016) : l'instrument tient, c'est la boucle qui perd.
+
+**Ce que ce lot ferme.** Avec le §105, quatre opérateurs ou boucles d'édition ont été mesurés sans
+sélection ou avec une sélection par la mesure (A, B, B0, B0 en boucle) : tous perdent 0,05 à 0,08 par
+génération et aucun ne se rattrape. La piste « améliorer le miner par l'édition des meilleurs parents
+archivés » est close **pour ces opérateurs**.
+
+**Ce qu'il ne ferme pas.** Un générateur d'une autre nature (pas une édition de séquences archivées),
+des éditions beaucoup plus petites (le champ soumet des quasi-clones à ~2 substitutions *au sein d'une
+même époque*, §103 ; avec la règle de doublon modélisée, nos enfants doivent s'éloigner de ≥ 5-6
+substitutions des séquences antérieures, ce qui est précisément ce qui coûte), et le test direct de
+la règle de doublon, qui reste inexpliquée (§101).
+
+**Limites.** 9 lignées, une génération de sélection, B0 filtré par la seule porte d'identité V, un
+seul run par génération.

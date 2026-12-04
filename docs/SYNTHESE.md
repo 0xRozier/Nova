@@ -1,7 +1,7 @@
 # Synthèse — où en est le projet, ce qui est établi, ce qui a été retiré
 
 *Mise à jour le 4 décembre 2026. À lire en premier. `FINDINGS.md` reste le
-journal complet (108 sections, chronologique, **les erreurs y sont conservées
+journal complet (109 sections, chronologique, **les erreurs y sont conservées
 exprès**) ; ce fichier-ci dit ce qui tient aujourd'hui. `ETAT.md` est la passation
 technique (environnement, pièges, code).*
 
@@ -181,7 +181,7 @@ ce lot ne mesure que 2-3 candidats par époque.
 
 **Le lot d'édition appariée (§104-§105) est mesuré.** Copier la forme des éditions du champ (B) ne préserve **pas** le score sans sélection (médiane −0,098, σ 0,174, 19 % d'effondrés) ; notre opérateur A est serré mais à −0,083 ; laisser le CDR3 intact (B0) coûte moins (−0,057 ; 7/9 parents). Hors effondrés, A et B sont identiques (−0,083). L'effondrement suit la difficulté de la porte V (post hoc). Conclusion : le levier est la profondeur de mesure, pas l'opérateur.
 
-**À lancer d'abord (§107) : la boucle mesurer-garder-muter, gen1 (54 séquences, ~2 h)**, puis gen2 construite sur ses scores. Le lot `shadow` (§106) reste en réserve, à découper en morceaux de 3-4 h. Ancien texte : le lot `shadow` (298 séquences, 19 époques, réglage/test séparés).** Sans réinscription ; la réinscription n'est nécessaire ni pour améliorer le miner ni pour le mesurer.
+**Mesuré (§109) : verdict DEGRADE, la boucle mesurer-garder-muter B0 perd ~0,06 par génération, la sélection ne se distingue pas du bruit.** Texte antérieur, conservé : la boucle mesurer-garder-muter, gen1 (54 séquences, ~2 h)**, puis gen2 construite sur ses scores. Le lot `shadow` (§106) reste en réserve, à découper en morceaux de 3-4 h. Ancien texte : le lot `shadow` (298 séquences, 19 époques, réglage/test séparés).** Sans réinscription ; la réinscription n'est nécessaire ni pour améliorer le miner ni pour le mesurer.
 
 **La suite qui découle des données, sans TAO : le « shadow mining » (§102).** Rejouer des
 époques passées sur un pod Lium avec la pile complète, mesurer 30 à 60 candidats par époque
@@ -281,7 +281,8 @@ texte, pas relues en entier.*
 | §100 | **les gagnants ne montent pas de lignée visible** | ✅ |
 | §101 | **le moteur du validateur, exécuté** | ✅ |
 | §104 | le lot d'édition appariée : construit, trois faits de faisabilité, lecture écrite | ✅ |
-| §108 | sélection dirigée, gen1 mesurée (reproduit §105) ; gen2 construite | 🕘 gen2 en attente |
+| §108 | sélection dirigée, gen1 mesurée (reproduit §105) ; gen2 construite | ✅ |
+| §109 | **sélection dirigée, gen2 mesurée : DEGRADE, la boucle B0 ne tient pas** | ✅ |
 | §107 | **sélection dirigée par la mesure : lot gen1 construit (gen2 après), lectures écrites** | ✅ (en attente de mesure) |
 | §106 | **shadow mining : lot de mesure profonde construit, lectures écrites, réglage/test séparés** | ✅ (en attente de mesure) |
 | §105 | **le lot d'édition appariée mesuré : B ne préserve pas, CDR3 intact coûte moins** | ✅ (post hoc signalé) |
