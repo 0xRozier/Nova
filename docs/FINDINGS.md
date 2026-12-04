@@ -8867,3 +8867,32 @@ lecture 0 est faible : à compléter en ajoutant des rivaux si on le juge utile 
 dans un autre run (bruit inter-run 0,0133) ; pools CDR3 ≤ 12 petits (repli chimérique, 4 à 1 221
 candidats) ; ne teste que le générateur actuel, pas B0 (lot suivant, à décider sur réglage). Rien
 n'est soumis, aucun wallet, aucune chaîne.
+
+
+## 107. Sélection dirigée par la mesure : la boucle « mesurer, garder, muter », lot en deux passes construit (4 décembre 2026)
+
+**Pourquoi ce lot plutôt que `shadow`.** Le shadow mining (§106) mesure ce que vaut le générateur
+actuel à profondeur donnée ; il n'améliore rien, et ses ~10 h ne tiennent pas dans une session
+Kaggle. Le §105 a montré qu'aucun opérateur d'édition ne conserve le score sans tri, et que le
+champ mesure puis garde. Ce lot teste la boucle elle-même. Le lot `shadow` reste disponible : il se
+découpe par profondeur en morceaux de 3 à 4 h.
+
+**Plan** (`scripts/build_evolution_batch.py`, lectures et seuils dans sa docstring) :
+- **gen1** : 9 parents du §104 (re-mesurés) + 5 enfants B0 (CDR3 intact) par parent = 54 séquences,
+  `inputs/evolution_gen1.csv`, `notebooks/kaggle_evolution1.ipynb` (~2 h) ; scores attendus :
+  `results/scores_nanobody_evolution1.csv`.
+- **gen2**, construite après gen1 car le choix dépend des scores : par lignée, le **meilleur** enfant
+  mesuré et un **témoin tiré au hasard** parmi les autres (graine fixée), tous deux re-mesurés,
+  + 3 petits-enfants de chacun = 72 séquences (~2 h 30). La construction a été vérifiée sur des
+  scores simulés (72 séquences, 9 lignées), pas sur de vraies mesures.
+
+**Lectures pré-enregistrées.** 0 instrument ; 1 gen1 reproduit-il le §105 (médiane hors effondrés
+dans [−0,08 ; −0,02]) ; 2 malédiction du gagnant ; **3 test causal : choisir par la mesure aide-t-il
+au-delà de la dérive** (contraste moyen ≥ +0,02 et ≥ 6 lignées sur 9) ; 4 la boucle tient-elle
+(≥ −0,03) et monte-t-elle ; 5 cumul vs le parent. Verdict : MONTE (→ boucle de mesure en ligne dans
+le miner) / TIENT (le gain est ailleurs) / DEGRADE (B0 non viable). Les lectures ont été testées
+sur des réponses plantées (`tests/test_evolution_batch.py`).
+
+**Limites.** 9 lignées, une seule génération de sélection ; B0 n'est filtré que par la porte
+d'identité V ; puissance : un effet de 0,03 est détectable, un effet de 0,01 ne l'est pas ; les
+parents sont tous au plancher V. Rien n'est soumis, aucun wallet, aucune chaîne.
