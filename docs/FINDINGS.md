@@ -8093,3 +8093,104 @@ Run interrompue à 13/26 epochs, tendance identique à sweep_d80.
 3. **Plus de candidats (5000 vs 3000) n'apporte rien** : l'espace est déjà
    saturé à 3000, les supplémentaires sont des doublons.
 4. **Réglage optimal : 40 donneurs, 3000 candidats, tous passés au surrogate.**
+
+## 98. Le « gap fermé » du §97 est une valeur prédite : en réel, le best-of-N plafonne dès N ≈ 30 (4 décembre 2026)
+
+`scripts/prospective_surrogate_check.py`, CPU, ~5 min. Aucune requête GPU.
+
+### Ce que le §97 mesure, et ce qu'il ne mesure pas
+
+Les replays (§95-§97) tournent en mode `cpu` : le `design_iiptm` de chaque ligne
+est **la prédiction du surrogate** pour le candidat qu'il a lui-même classé
+premier. Le §95 le dit (« ces iiptm sont des prédictions surrogate »), mais le
+§97 compare ensuite cette valeur au `field_med` — qui est un score
+**validateur** — et en tire « gap fermé », « +0,040 » et « 4 wins sur 26 ».
+
+Or la valeur prédite du meilleur de N monte mécaniquement avec N, que le
+surrogate sache ou non classer : c'est le maximum de N prédictions bruitées. Le
+§83 et le §89 l'ont montré deux fois sur ce dépôt (validation croisée 0,66 →
+prospectif 0,145). Ce qui manquait est la **valeur réelle** du candidat choisi.
+
+### Le test : prospectif, sur des scores validateur
+
+- entraînement : le parquet du 27 novembre (46 118), sous-échantillon de 10 000
+  comme au §95, HistGradientBoosting 400 itérations ;
+- test : les **3 330 séquences que le champ a soumises depuis** (archive HF
+  fraîche du 2 décembre moins le parquet), donc de vraies valeurs validateur,
+  jamais vues. Médiane 0,787, écart-type 0,047 ;
+- pour chaque N : tirer N séquences du test, garder celle que le surrogate
+  préfère, comparer sa valeur **prédite** à sa valeur **réelle**. 8 surrogates
+  (autres tirages d'entraînement) × 300 tirages par N.
+
+ρ prospectif : **+0,280** (8 surrogates, min +0,247, max +0,322 ; sur les 46 118
+entiers : +0,338). C'est au-dessus du 0,145 des §83 et §89, et dans la
+fourchette 0,24-0,26 que le dépôt avait établie « dans la bande réaliste ».
+
+| N | prédit | **réel** | gain réel | en σ | prédit − réel |
+|---|---|---|---|---|---|
+| 5 | 0,7848 | 0,7914 | +0,0108 | +0,23 | −0,0066 |
+| 10 | 0,7939 | 0,7929 | +0,0123 | +0,26 | +0,0010 |
+| **30** | 0,8039 | **0,7937** | **+0,0131** | +0,28 | +0,0102 |
+| 100 | 0,8139 | 0,7924 | +0,0118 | +0,25 | +0,0215 |
+| 300 | 0,8214 | 0,7914 | +0,0108 | +0,23 | +0,0300 |
+| 1000 | 0,8281 | 0,7904 | +0,0098 | +0,21 | +0,0377 |
+
+(référence : un tirage au hasard vaut 0,7806.)
+
+### Lecture
+
+- **La valeur prédite monte de +0,034 entre N = 10 et N = 1000. La valeur réelle
+  ne bouge pas : −0,0025.** C'est exactement le « +0,040 » du §97, et il est
+  entièrement dans la prédiction.
+- Le surrogate **apporte quelque chose** : +0,013 réel (+0,28 σ) dès N = 30.
+  Mais ce gain est atteint tôt, puis décroît lentement avec N. Au-delà de
+  N ≈ 30, chercher plus large ne trouve plus de meilleur candidat, seulement un
+  meilleur candidat *selon le surrogate*.
+- Cela rend lisibles deux résultats du §97 qui paraissaient contre-intuitifs :
+  80 donneurs font **moins bien** que 40, et 5 000 candidats ne font **pas
+  mieux** que 3 000. Ce sont les signatures d'une sur-optimisation sur un
+  prédicteur, pas d'un « pool dilué ».
+- L'écart prédit − réel atteint +0,038 à N = 1000 ; l'écart que le §97 voulait
+  fermer (gap −0,031 au champ) est du même ordre.
+
+### Ce qui tient, et ce qui reste ouvert
+
+**Tient.** La chaîne live est saine : l'époque 26673 a été soumise à 0,632
+(mesure locale) et notée **0,6432** par les validateurs, écart +0,011, sous le
+bruit entre runs. Le chiffre soumis est mesuré par BoltzGen sur les survivants du
+top-N (`mine.py`), pas prédit : le gonflement ne l'atteint pas.
+
+**Ne tient pas.** Le critère de réinscription du §95 (« ne re-register que si le
+replay montre un win rate > 0 ») est rempli par une grandeur qui n'est pas
+mesurée. Les 4 wins du §97 sont de plus tous des chimériques à queue J risquée
+(`analyze_j_risk` : 0/4 passent la porte J ≥ 86 en production, commit
+`3498067`). Les `lineage_delta` du replay (+0,007 à +0,019) sont des écarts de
+valeurs prédites : le hill-climbing y est invérifié ; en live, `lineage.update`
+reçoit une valeur BoltzGen et sa mesure est valide.
+
+**Ouvert, et il décide.** Ce test porte sur la distribution du **champ** (σ 0,047,
+tout au-dessus de 0,70), pas sur celle des candidats du générateur, qui est plus
+large. Dans une distribution large le surrogate sait écarter les mauvais : au
+§ de novembre il classait nos candidats à ρ = 0,569 et ses 8 choix valaient 0,572
+contre 0,298 au hasard — mais sur l'**ancienne cible**, avec un surrogate
+entraîné sur nos propres candidats. Le surrogate actuel, entraîné sur l'archive,
+n'a jamais été confronté à une mesure BoltzGen de **ses** candidats sur cette
+cible. C'est la seule expérience qui tranche, et le lot existe déjà :
+`gpu_batch.csv` (gitignoré, généré par le commit `3498067`).
+
+### Lecture pré-enregistrée pour ce lot (à tenir avant de le lancer)
+
+Sur les séquences du lot, mesurées par BoltzGen sur P05231 :
+
+1. **ρ(prédit, mesuré)** sur le lot entier. < 0,30 : le surrogate ne classe pas
+   les candidats du générateur, et son rôle se limite à un écrémage grossier.
+2. **Écart médian prédit − mesuré** du top-1 de chaque époque. > +0,03 : la
+   valeur prédite du replay est invalide comme estimation du score réel, et
+   toute comparaison au champ doit être refaite sur des mesures.
+3. **Mesuré contre le champ de la même époque** (`field_med`, `field_best` du
+   replay). Le seul « win » qui compte est un candidat dont la valeur
+   **mesurée** dépasse `field_best` ET qui passe la couche 1 avec
+   `check_sequence`.
+
+Ne pas relancer de pod avant d'avoir cette mesure : 26 séquences, ~1 h sur
+2× T4, contre ~0,88 $/h de pod payés pour des soumissions notées en dernier.

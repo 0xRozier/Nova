@@ -17,8 +17,16 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 96 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 98 sections, dans l'ordre
 chronologique.
+
+**Avant d'agir sur les replays (§95-§97) : lire le §98.** Leur `design_iiptm`
+est la valeur *prédite* du meilleur de ~3 000 candidats, pas une mesure. Test
+prospectif sur 3 330 séquences du champ : de N = 10 à N = 1000 la valeur
+prédite monte de +0,034 et la valeur réelle de −0,0025 ; le gain réel du
+surrogate (+0,013) est acquis dès N ≈ 30. « Gap fermé » et « 4 wins sur 26 »
+ne sont donc pas établis. La mesure qui tranche : BoltzGen sur le lot
+`gpu_batch.csv` du commit `3498067`, lecture écrite au §98.
 
 **À lire avant tout le reste : les §91 et §92.** L'instrument n'avait jamais été
 étalonné depuis la bascule de cible du 20 novembre ; il l'est depuis le
