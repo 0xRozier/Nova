@@ -8595,3 +8595,88 @@ Un seul run, 23 époques, 2-3 mesures par époque. La lecture 3 n'a la puissance
 grand effet (§99). La décomposition en deux régimes et l'effet de la longueur de CDR3 sont
 **post hoc** et doivent être confirmés. Le bruit de mesure est de ±0,013 ; les écarts qui
 comptent ici (0,06 à 0,27) lui sont très supérieurs, sauf ceux de l'ordre de 0,01-0,02.
+
+## 103. Ce que font les opérateurs du champ : des grappes de quasi-clones, et des éditions réparties sur toute la séquence (4 décembre 2026)
+
+`scripts/edit_operators.py` (+ mesures ad hoc consignées ci-dessous), CPU seul. Données : les
+36 époques de §100 (1 149 soumissions notées), brut dans `data/measurements/edit_operators.csv`.
+Analyse **exploratoire** : les questions sont écrites dans le docstring avant de regarder,
+mais aucun test d'hypothèse n'est pré-enregistré.
+
+### 1. Un opérateur soumet une idée en k exemplaires
+
+Dans une même époque, les soumissions d'un même dépôt sont des quasi-clones.
+
+| | valeur |
+|---|---|
+| distance de Hamming au frère le plus proche (même époque, même dépôt) | médiane **2** substitutions ; 68 % à ≤ 3 ; thomasvangurp : médiane 1, 94 % à ≤ 3 |
+| distance au plus proche voisin d'un **autre** dépôt | médiane **14** |
+| UID par époque (médiane) | thomasvangurp **13**, uchiha0818 / QTTECH2023 / saon-miner **7**, nikola-stan 6 |
+
+Et ces frères ne diffèrent que par le bruit de mesure :
+
+| | mesuré | attendu pour k tirages du même candidat (σ 0,0133) |
+|---|---|---|
+| \|écart de score\| entre frères à ≤ 3 substitutions (1 329 paires) | médiane **0,0115** | 0,0127 |
+| gain du maximum sur la moyenne, grappes de ≥ 5 (121 grappes, k moyen 7,4) | **0,019** | **0,020** |
+
+**Les grappes sont des billets de loterie sur le bruit du validateur** : un opérateur qui
+soumet k clones gagne l'espérance du maximum de k bruits, soit ~+0,02 pour k ≈ 7. C'est du
+même ordre que l'écart entre la médiane et le meilleur du champ (~0,025). Le dépôt le sait
+depuis le §78 (bruit inter-runs 0,0133) ; il n'avait pas vu que le champ s'en sert.
+
+Les billets ne font pas tout : thomasvangurp détient 29 % des soumissions et 33 % des
+victoires, mais saon-miner 17 % des soumissions et **31 %** des victoires, et nikola-stan
+11 % des soumissions pour **1** victoire sur 36 (aichorx et bitty-labs, 0).
+
+### 2. Leurs éditions sont réparties partout, et elles préservent le score
+
+Pour 498 soumissions notées qui ont un parent à ≤ 15 substitutions (même longueur, plus
+proche **antérieur**, et non un frère) :
+
+| | CDR3 | CDR1/CDR2 | FR1-FR3 | FR4 |
+|---|---|---|---|---|
+| mutations par édition (médiane) | **3** | **4** | **6** | 0 |
+| part des éditions qui touchent la région | 98 % | 96 % | 100 % | 3 % |
+| part des substitutions (6 359 au total) | 27 % | 29 % | **44 %** | 0 % |
+
+Aucune édition n'est de classe « une seule région » : les 498 sont mixtes. Elles
+préservent le score : **enfant − parent, médiane −0,004, σ 0,037**, 70 % à moins de 0,03 de
+leur parent, 1 % seulement à plus de 0,10 en dessous. Régression (par mutation, à niveau de
+parent égal) : CDR3 −0,0012 ± 0,0023, CDR1/2 +0,0011 ± 0,0020, FR +0,0024 ± 0,0018 :
+aucune région n'a de coût détectable. Le coefficient du parent est **−0,35 ± 0,08** :
+régression vers ~0,79, pas de montée.
+
+Elles respectent la couche 1 : **92 %** des parents sont déjà au plancher V (identité < 84),
+et **100 %** des enfants restent ≥ 82 ; l'identité J est inchangée dans 99 % des cas.
+L'identité V, elle, **bouge** (38 % seulement à l'identique, de −3,1 à +6,0 points) : les
+éditions ne sont donc pas neutres par construction, elles sont filtrées.
+
+### 3. Nos éditions, mesurées de la même façon (lot `replay_check`, §102)
+
+| | n | médiane (enfant − parent) | σ | p5 / p95 | CDR3 / CDR1-2 / FR1-3 (médianes) |
+|---|---|---|---|---|---|
+| **champ** | 498 | **−0,004** | **0,037** | −0,049 / +0,050 | 3 / 4 / 6 |
+| nous, `random_pool` | 18 | −0,111 | 0,129 | −0,254 / +0,029 | 6 / 2 / **0** |
+| nous, `top1_pool` | 18 | −0,036 | 0,164 | −0,206 / +0,071 | 4 / 1 / **0** |
+| nous, `top1_given` | 21 | −0,047 | 0,153 | −0,508 / +0,007 | 4 / 0 / **0** |
+
+**Nous ne mutons presque que le CDR3, et jamais la charpente** ; la docstring de
+`propose_nanobody.py` dit pourquoi : « the framework is left alone so the V gene call
+survives ». Le champ fait l'inverse, et garde l'identité V.
+
+### Ce que cela n'établit pas
+
+**Réserve centrale.** Les enfants du champ sont ceux que leurs opérateurs ont soumis, donc
+probablement choisis après mesure ; les nôtres (`random_pool`) ne le sont pas. Je ne peux
+pas distinguer « leur opérateur d'édition est intrinsèquement doux » de « ils mesurent
+beaucoup d'éditions et ne gardent que les bonnes ». Les deux lisent pareil dans ces
+données. Seule une expérience appariée, sur les mêmes parents et sans sélection, le sépare.
+Autres limites : le plus proche voisin de même longueur n'est pas forcément le vrai parent ;
+n = 18-21 pour nos éditions ; ~43 % seulement des soumissions ont un parent proche.
+
+### Ce que les gagnants ne montrent pas
+
+Les gagnants (n = 36) ne se distinguent pas par leur profil d'édition (3 / 4 / 6, comme les
+autres) ni par la part de parents proches (44 % contre 43 %). Leur parent est un peu plus
+haut (médiane 0,812 contre 0,798, n = 16 contre 482 : trop petit pour conclure).

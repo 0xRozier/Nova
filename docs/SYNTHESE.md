@@ -1,7 +1,7 @@
 # Synthèse — où en est le projet, ce qui est établi, ce qui a été retiré
 
 *Mise à jour le 4 décembre 2026. À lire en premier. `FINDINGS.md` reste le
-journal complet (102 sections, chronologique, **les erreurs y sont conservées
+journal complet (103 sections, chronologique, **les erreurs y sont conservées
 exprès**) ; ce fichier-ci dit ce qui tient aujourd'hui. `ETAT.md` est la passation
 technique (environnement, pièges, code).*
 
@@ -131,6 +131,8 @@ lot `replay_check` (§5).
 | niveau | gagnant moyen 0,823, médiane 0,796, p10 0,772 ; ~30 mineurs actifs par époque | §93 |
 | la difficulté varie par niche (gène V, longueur CDR3) | gagnant de 0,811 à 0,839 ; part du champ > 0,80 de 7 % à 78 % | §93 |
 | qui gagne | 36 victoires sur 36 époques tiennent à **5 dépôts** mais **27 hotkeys** : peu d'opérateurs, plusieurs UIDs chacun | §100 |
+| **les opérateurs soumettent des grappes de quasi-clones** | distance médiane au frère **2** substitutions (autre dépôt : 14) ; leurs écarts de score = le bruit de mesure ; gain du max sur la moyenne **0,019** pour 0,020 attendu : une loterie sur le bruit, ~**+0,02** pour k ≈ 7 | §103 |
+| **les éditions du champ sont réparties sur toute la séquence et préservent le score** | 3 / 4 / 6 mutations en CDR3 / CDR1-2 / FR1-3 ; enfant − parent **−0,004, σ 0,037** ; identité V ≥ 82 dans 100 % des cas. **Les nôtres** : CDR3 seul, **−0,04 à −0,11, σ 0,13-0,16** | §103 |
 | **les gagnants ne montent pas une lignée visible** | ne sont pas plus proches d'un ancêtre que les non-gagnants (écart **+0,000**) ; leur ancêtre n'est jamais leur propre soumission (0 % des 12) | §100 |
 | **le contrôle de doublon du code du validateur ne prédit pas la notation** | son moteur condamne 49 soumissions sur 811 ; 82 % sont notées, comme les autres (p = 0,85) | §101 |
 | le validateur refuse parfois des séquences saines | TNP échoue sous charge (`max_concurrent_tnp = 16`) ; **18 %** des soumissions déposées ne sont pas notées | §44, §100 |
@@ -174,6 +176,8 @@ mesures, 0 win) ; le surrogate **n'est pas établi** comme sélecteur, et la dé
 exploratoire dit qu'il écarte les ratages sans classer le haut. Une de mes lectures
 (la porte V) était un faux positif. **Non répondu : ce que vaut un best-of-15 mesuré**, car
 ce lot ne mesure que 2-3 candidats par époque.
+
+**Ce que le §103 ajoute : un écart d'opérateur d'édition, à tester sans sélection.** Le champ mute CDR3, CDR1/2 et charpente (3 / 4 / 6) et garde le score ; nous ne mutons que le CDR3 et le perdons. La réserve : leurs enfants sont probablement choisis après mesure. Un lot apparié (mêmes parents, trois opérateurs, aucune sélection) le tranche.
 
 **La suite qui découle des données, sans TAO : le « shadow mining » (§102).** Rejouer des
 époques passées sur un pod Lium avec la pile complète, mesurer 30 à 60 candidats par époque
@@ -272,6 +276,7 @@ texte, pas relues en entier.*
 | §99 | **les vraies portes vident le repli chimérique** | ✅ |
 | §100 | **les gagnants ne montent pas de lignée visible** | ✅ |
 | §101 | **le moteur du validateur, exécuté** | ✅ |
+| §103 | **les grappes de quasi-clones, et les éditions réparties du champ** | ✅ (exploratoire ; réserve de sélection) |
 | §102 | **le lot `replay_check` : écrémeur, pas sélecteur ; −0,06 du champ** | ✅ (lecture 5 : faux positif, corrigé dans la section) |
 
 ---
@@ -285,7 +290,7 @@ texte, pas relues en entier.*
 | lancer un lot sur Kaggle | `scripts/build_boltzgen_notebook.py`, puis **`scripts/verify_boltzgen_notebook.py`** |
 | construire le lot en attente | `scripts/build_replay_check_batch.py` (lectures écrites dans son docstring) |
 | mesurer le surrogate en prospectif | `scripts/prospective_surrogate_check.py` |
-| mesurer le comportement du champ | `scripts/winners_behaviour.py`, `scripts/dup_rule_acceptance.py` |
+| mesurer le comportement du champ | `scripts/winners_behaviour.py`, `scripts/dup_rule_acceptance.py`, `scripts/edit_operators.py` |
 | exécuter le moteur du validateur (résultat : `data/measurements/filter_search.csv`) | `scripts/run_filter_search.py` |
 | savoir contre quelle cible un fichier de scores a été noté | `nova_lab/provenance.py` |
 | les scores GPU payés | `results/` (un fichier par run, avec colonne `target`) |
