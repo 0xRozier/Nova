@@ -1,7 +1,7 @@
 # Synthèse — où en est le projet, ce qui est établi, ce qui a été retiré
 
 *Mise à jour le 4 décembre 2026. À lire en premier. `FINDINGS.md` reste le
-journal complet (105 sections, chronologique, **les erreurs y sont conservées
+journal complet (106 sections, chronologique, **les erreurs y sont conservées
 exprès**) ; ce fichier-ci dit ce qui tient aujourd'hui. `ETAT.md` est la passation
 technique (environnement, pièges, code).*
 
@@ -181,6 +181,8 @@ ce lot ne mesure que 2-3 candidats par époque.
 
 **Le lot d'édition appariée (§104-§105) est mesuré.** Copier la forme des éditions du champ (B) ne préserve **pas** le score sans sélection (médiane −0,098, σ 0,174, 19 % d'effondrés) ; notre opérateur A est serré mais à −0,083 ; laisser le CDR3 intact (B0) coûte moins (−0,057 ; 7/9 parents). Hors effondrés, A et B sont identiques (−0,083). L'effondrement suit la difficulté de la porte V (post hoc). Conclusion : le levier est la profondeur de mesure, pas l'opérateur.
 
+**Prêt à lancer (§106) : le lot `shadow` (298 séquences, 19 époques, réglage/test séparés).** Sans réinscription ; la réinscription n'est nécessaire ni pour améliorer le miner ni pour le mesurer.
+
 **La suite qui découle des données, sans TAO : le « shadow mining » (§102).** Rejouer des
 époques passées sur un pod Lium avec la pile complète, mesurer 30 à 60 candidats par époque
 et les comparer, **dans le même run BoltzGen**, aux vraies soumissions des concurrents
@@ -279,6 +281,7 @@ texte, pas relues en entier.*
 | §100 | **les gagnants ne montent pas de lignée visible** | ✅ |
 | §101 | **le moteur du validateur, exécuté** | ✅ |
 | §104 | le lot d'édition appariée : construit, trois faits de faisabilité, lecture écrite | ✅ |
+| §106 | **shadow mining : lot de mesure profonde construit, lectures écrites, réglage/test séparés** | ✅ (en attente de mesure) |
 | §105 | **le lot d'édition appariée mesuré : B ne préserve pas, CDR3 intact coûte moins** | ✅ (post hoc signalé) |
 | §103 | **les grappes de quasi-clones, et les éditions réparties du champ** | ✅ (exploratoire ; réserve de sélection) |
 | §102 | **le lot `replay_check` : écrémeur, pas sélecteur ; −0,06 du champ** | ✅ (lecture 5 : faux positif, corrigé dans la section) |

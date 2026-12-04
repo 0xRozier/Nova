@@ -68,6 +68,7 @@ RUN_TARGET: dict[str, str] = {
     "scores_nanobody_instrument.csv": CURRENT,
     "scores_nanobody_replay_check.csv": CURRENT,
     "scores_nanobody_edit_operators.csv": CURRENT,
+    "scores_nanobody_shadow.csv": CURRENT,
 }
 
 

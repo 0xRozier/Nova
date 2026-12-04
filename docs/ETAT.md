@@ -22,7 +22,7 @@ données avaient été régénérées. **Avant de conclure qu'un test est cassé
 son erreur : « No such file or directory: data/archive/… » n'est pas un bug.**
 Et `scripts.nativeness.available()` d'abord, toujours (§6).
 
-`docs/FINDINGS.md` est le journal complet, 105 sections, dans l'ordre
+`docs/FINDINGS.md` est le journal complet, 106 sections, dans l'ordre
 chronologique.
 
 **§100 : « les gagnants font du hill-climbing » n'est pas soutenu sur la cible
@@ -437,6 +437,8 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
    le score sans sélection ; B0 (CDR3 intact) fait mieux (+0,053, 7/9 parents) mais reste sous
    le champ. Le levier est la profondeur de mesure : shadow mining sur Lium, à décider avec
    le propriétaire.
+   **Prêt (§106) : `notebooks/kaggle_shadow.ipynb` / `inputs/shadow_batch.csv`** ; lecture :
+   `python -m scripts.build_shadow_batch --analyse results/scores_nanobody_shadow.csv --batch inputs/shadow_batch.csv`.
 
    **Fait (§102) : le lot `replay_check` a été mesuré. Prochaine étape : le shadow
    mining sur Lium, sans se réinscrire.** Résultat : prédit 0,806 → mesuré 0,714 ;
@@ -468,7 +470,7 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | fichier | rôle |
 |---|---|
 | `docs/SYNTHESE.md` | **à lire en premier** : l'état, ce qui est établi, ce qui est retiré |
-| `docs/FINDINGS.md` | le journal, 105 sections, chronologique, erreurs conservées |
+| `docs/FINDINGS.md` | le journal, 106 sections, chronologique, erreurs conservées |
 | `docs/DEPLOY.md` | remonter l'environnement local, secrets |
 | `docs/LIUM_DEPLOY.md` | déployer sur un pod Lium GPU (2×RTX4090), pièges documentés |
 | `nova_lab/config.py` | cible, structure, site, seuils ; `PREVIOUS_NANOBODY` garde l'ancienne |

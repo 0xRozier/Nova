@@ -8834,3 +8834,36 @@ filtre que la porte d'identité V (pas de filtre de repliement) ; les chiffres �
 effondrés » et la corrélation avec les essais sont **post hoc** ; la lecture 3 a peu de
 puissance. Ce lot ne dit pas que le champ n'a pas un meilleur opérateur : il dit que la forme
 de composition seule ne suffit pas.
+
+
+## 106. Shadow mining : le lot de mesure profonde est construit, lectures écrites avant le run (4 décembre 2026)
+
+**Correction de formulation.** J'ai écrit que sans réinscription le projet resterait non compétitif :
+rien ne le montre. La réinscription ne sert qu'à valider en conditions réelles et à la loterie
+multi-UID (+≈ 0,02, effet de bruit, §103). Rejouer des époques en boucle fermée et améliorer le
+miner est la voie, avec une réserve : régler et tester sur les mêmes époques mesure l'ajustement.
+
+**Lot** : `scripts/build_shadow_batch.py`, `inputs/shadow_batch.csv` (298 séquences : 292 candidats,
+6 rivaux), `notebooks/kaggle_shadow.ipynb` (run `shadow`, fichier attendu
+`scores_nanobody_shadow.csv`). 19 époques (26663-26684 moins 26672, 26673 sans pool, 26679 pool vide) ;
+16 candidats par époque tirés au hasard dans le pool fidèle au live, après retrait du quart
+inférieur du surrogate (il écarte les ratages, il ne classe pas le haut). Rangé par profondeur :
+un run interrompu couvre toutes les époques. Durée : ~2 min/séquence sur T4 (≈ 10 h), moins sur 4090.
+
+**Réglage / test fixé avant le run** : époques triées, rang pair = réglage, rang impair = test.
+Toute décision d'opérateur, de pool ou de seuil se prend sur réglage seul ; test ne confirme
+qu'une fois par version.
+
+**Lectures** (seuils dans la docstring du script, testées sur réponses plantées) : 0 instrument
+(|écart| médian des rivaux re-mesurés ≤ 0,027) ; 1 courbe E[max de n mesurés] − médiane du champ ;
+2 saturation (gain N/2 → N < 0,01 : le goulot est le pool) ; 3 verdict sur TEST seul, part des
+époques où le meilleur mesuré dépasse le meilleur du champ (≥ 30 % compétitif, 10-30 % marginal,
+< 10 % non compétitif) ; 4 écart réglage/test > 0,03 = on règle sur du bruit ; 5 ρ du surrogate
+centré par époque (≥ 0,30 trie, < 0,15 filtre seulement) ; 6 niches CDR3 ≤ 12 / ≥ 13 (descriptif).
+
+**Limites.** Un run ; ~9-10 époques test, donc verdict grossier (30 % se distingue mal de 15 %) ;
+seulement **6 rivaux** re-mesurés (l'archive fraîche ne couvre que 3 époques pour eux), donc la
+lecture 0 est faible : à compléter en ajoutant des rivaux si on le juge utile ; champ du §96 mesuré
+dans un autre run (bruit inter-run 0,0133) ; pools CDR3 ≤ 12 petits (repli chimérique, 4 à 1 221
+candidats) ; ne teste que le générateur actuel, pas B0 (lot suivant, à décider sur réglage). Rien
+n'est soumis, aucun wallet, aucune chaîne.
