@@ -77,8 +77,9 @@ Usage :
     python -m scripts.build_replay_check_batch --analyse scores.csv --batch inputs/kaggle_replay_check.csv
 """
 import argparse
+import json
+import multiprocessing as mp
 import re
-from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
@@ -178,7 +179,7 @@ def train_surrogate(path: Path) -> None:
 # ---------------------------------------------------------------------------
 # construction
 # ---------------------------------------------------------------------------
-def build(workers: int = 3, log=print) -> pd.DataFrame:
+def build(workers: int = 3, log=lambda *a, **k: print(*a, flush=True)) -> pd.DataFrame:
     given = pd.read_csv(GIVEN)
     assert given["sequence"].is_unique, "doublon dans le fichier fourni"
     field = field_table()
@@ -198,8 +199,23 @@ def build(workers: int = 3, log=print) -> pd.DataFrame:
     log(f"surrogate entraine sur toute l'archive -> {model_path.name}")
 
     jobs = [(int(e), v, L) for e, (v, L) in sorted(niches.items())]
-    with Pool(workers, initializer=_init_worker, initargs=(str(model_path),)) as pool:
-        pools = pool.map(pool_for, jobs)
+    # Un pool par epoque, ecrit sur disque des qu'il est fini : un plantage ou un
+    # blocage ne perd plus que l'epoque en cours. Supprimer data/replay_check/ pour
+    # tout refaire (apres avoir change CANDIDATES, DONORS, SEED ou le surrogate).
+    cache = DATA_DIR / "replay_check"
+    cache.mkdir(parents=True, exist_ok=True)
+    todo = [j for j in jobs if not (cache / f"pool_{j[0]}.json").exists()]
+    log(f"{len(jobs) - len(todo)} pools deja en cache, {len(todo)} a generer ({workers} processus)")
+    # `spawn` et non `fork` : le parent vient d'entrainer un HistGradientBoosting,
+    # donc d'initialiser OpenMP, et des workers forkes apres cela se figent a leur
+    # premier predict — constate : 3 workers a 0,4-1,7 % de CPU pendant 42 min.
+    ctx = mp.get_context("spawn")
+    with ctx.Pool(workers, initializer=_init_worker, initargs=(str(model_path),)) as pool:
+        for done in pool.imap_unordered(pool_for, todo):
+            (cache / f"pool_{done['epoch']}.json").write_text(json.dumps(done))
+            log(f"  pool {done['epoch']} fait : {len(done['sequences'])} candidats valides "
+                f"[{done['path']}]", flush=True)
+    pools = [json.loads((cache / f"pool_{e}.json").read_text()) for e, _v, _L in jobs]
     rng = np.random.default_rng(SEED)
     taken = set(given["sequence"])
     rows = [dict(sequence=r.sequence, arm="top1_given", epoch=int(r.epoch),
