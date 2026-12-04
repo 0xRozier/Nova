@@ -127,6 +127,7 @@ lot `replay_check` (§5).
 | la difficulté varie par niche (gène V, longueur CDR3) | gagnant de 0,811 à 0,839 ; part du champ > 0,80 de 7 % à 78 % | §93 |
 | qui gagne | 36 victoires sur 36 époques tiennent à **5 dépôts** mais **27 hotkeys** : peu d'opérateurs, plusieurs UIDs chacun | §100 |
 | **les gagnants ne montent pas une lignée visible** | ne sont pas plus proches d'un ancêtre que les non-gagnants (écart **+0,000**) ; leur ancêtre n'est jamais leur propre soumission (0 % des 12) | §100 |
+| **le contrôle de doublon du code du validateur ne prédit pas la notation** | son moteur condamne 49 soumissions sur 811 ; 82 % sont notées, comme les autres (p = 0,85) | §101 |
 | le validateur refuse parfois des séquences saines | TNP échoue sous charge (`max_concurrent_tnp = 16`) ; **18 %** des soumissions déposées ne sont pas notées | §44, §100 |
 
 ---
@@ -150,6 +151,7 @@ La colonne de droite dit où lire la correction.
 | « le record de la cible est 0,4457 » (§90) | identité V 79,6 < 82 : **non soumettable** ; le meilleur soumettable est 0,3869 | §90 (correction) |
 | « les gagnants font du hill-climbing » (§20, §94) | non soutenu sur la cible vivante ; le contrôle du §20 comparait un plus proche voisin à une paire au hasard | §100 |
 | « ~50 époques d'avance » (§94) | aucune source | §100 |
+| « le validateur n'appelle jamais le moteur de recherche, la règle CDR3 ≥ 85 % n'existe pas » (§54) | sa conclusion pratique tient (aucune falaise), son raisonnement est faux : `nanobody_validity.py` l'appelle ; la règle est dans le code mais pas dans les verdicts | §101 |
 | « 26/26 époques jouables » (§96) | validation légère sans HMMER ; 15/23 avec les vraies portes | §99 |
 | « gap fermé de +0,040, 4 wins sur 26 » (§97) | valeurs *prédites* du meilleur de 3 000 ; les 4 wins échouent la couche 1 | §98, §99 |
 | « le hill-climbing fonctionne (+0,008/pas) » (ETAT, §95) | écarts de valeurs prédites en replay ; non mesuré | §98 |
@@ -167,17 +169,16 @@ le surrogate bat-il le hasard** (test causal) ; (4) où sont nos candidats mesur
 rapport à la médiane du champ ; (5) la porte V ≥ 82 coûte-t-elle du score.
 *Puissance :* 23 paires, un effet du surrogate sous ~0,03 est invisible.
 
-**La règle de doublon : non tranchée.** Le guide amont dit « Jaccard 5-mer ≥ 0,9
-contre les ~50 meilleures séquences » ; le §54 en avait conclu que les règles
-« CDR3 ≥ 85 % » et « identité entière ≥ 95 % » n'existent pas. Mais le code que les
-validateurs exécutent (`neurons/validator/nanobody_validity.py`, identique au commit
-épinglé et au HEAD amont) indexe `num_top_sequences: null`, soit **toutes** les
-séquences, et applique `is_duplicate` aux voisins retrouvés. Les deux ne peuvent pas
-être vrais. Mesuré sur 811 soumissions déposées (§100) : **aucune falaise de notation
-à CDR3 ≥ 0,85** (≥ 0,95 : 86 % notées pour 82 % de base). Deux mécanismes testés
-et écartés : le préfiltre k-mer, le retard d'indexation. *Le moteur du validateur
-est en cours d'exécution (`scripts/run_filter_search.py`) ; son verdict complète
-cette ligne.* D'ici là, ne pas relâcher `cdr3_is_novel`.
+**La règle de doublon : le code du validateur ne s'applique pas dans ses verdicts.**
+Le guide amont dit « Jaccard 5-mer ≥ 0,9 contre les ~50 meilleures » ; le code que les
+validateurs exécutent (`nanobody_validity.py`) indexe *toutes* les séquences et applique
+`is_duplicate` (CDR3 ≥ 85 % = « même clonotype »). **Exécuté sur 811 soumissions
+déposées** (§101), ce moteur en condamne 49 ; **81,6 % d'entre elles ont été notées,
+comme les 82,3 % des autres** (p = 0,85). Il ne voit en outre que 58 % des jumeaux de CDR3
+présents dans son index, à cause de son plafond de 500 voisins. Cause inconnue (contrôle
+historique désactivé ? autre version ? autre index ?). Notre `cdr3_is_novel`, qui rejette
+~23 % du pool, applique donc une règle que les verdicts n'appliquent pas. **Ne pas la
+relâcher sans mesure** : voir §101 pour l'ordre des deux étapes.
 
 **Autres questions sans réponse.** Pourquoi 26674 et 26675 ont été refusées. Pourquoi
 26672 (le meilleur résultat du §96) et 26673 manquent au fichier `gpu_batch.csv`.
@@ -240,7 +241,7 @@ texte, pas relues en entier.*
 | §44 | qui refuse le champ, PR 102 | ✅ |
 | §45-§51 | faux refus, goulot, IgLM, pistes, vivier conforme | 🕘 ; ✅ §51 (vivier) |
 | §52 | borne 0,39 | ⛔ (§55) |
-| §53-§56 | run profond, **porte de nouveauté** (§54), BoltzGen original | ✅ §54 (voir §5 ci-dessus) |
+| §53-§56 | run profond, **porte de nouveauté** (§54), BoltzGen original | §54 : conclusion pratique ✅, raisonnement ⛔ (§101) |
 | §57, §58, §61 | « place 3 sur 5 » | ⛔ |
 | §59, §60, §62-§66 | bloc confiance, designs, mille designs, ODesign, 8AOK | 🕘 ; conception bornée vers 0,70 (§64) |
 | §67-§72 | **nouvelle cible P05231**, nativité, germinal, hypothèse conformationnelle | ✅ (règles) |
@@ -257,6 +258,7 @@ texte, pas relues en entier.*
 | §98 | **valeur prédite contre valeur réelle** | ✅ |
 | §99 | **les vraies portes vident le repli chimérique** | ✅ |
 | §100 | **les gagnants ne montent pas de lignée visible** | ✅ |
+| §101 | **le moteur du validateur, exécuté** | ✅ |
 
 ---
 
@@ -270,6 +272,6 @@ texte, pas relues en entier.*
 | construire le lot en attente | `scripts/build_replay_check_batch.py` (lectures écrites dans son docstring) |
 | mesurer le surrogate en prospectif | `scripts/prospective_surrogate_check.py` |
 | mesurer le comportement du champ | `scripts/winners_behaviour.py`, `scripts/dup_rule_acceptance.py` |
-| exécuter le moteur du validateur | `scripts/run_filter_search.py` |
+| exécuter le moteur du validateur (résultat : `data/measurements/filter_search.csv`) | `scripts/run_filter_search.py` |
 | savoir contre quelle cible un fichier de scores a été noté | `nova_lab/provenance.py` |
 | les scores GPU payés | `results/` (un fichier par run, avec colonne `target`) |

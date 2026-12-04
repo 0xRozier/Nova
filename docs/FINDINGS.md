@@ -8407,3 +8407,97 @@ pour estimer ce taux.
   démontré des gagnants**.
 - Ma recommandation du 4 décembre de « partir des meilleures séquences du champ »
   reposait sur cette prémisse. Elle tombe avec elle.
+
+## 101. Le moteur du validateur, exécuté : il condamne 49 soumissions, qui sont notées comme les autres (4 décembre 2026)
+
+`scripts/run_filter_search.py`, CPU, ~20 min. Résultat brut :
+`data/measurements/filter_search.csv`.
+
+### Ce qui a été fait
+
+Le §100 avait trouvé qu'il n'y a pas de falaise de notation à CDR3 ≥ 0,85, avait testé
+deux mécanismes et les avait écartés. Cette fois on ne déduit plus : on **charge le code
+du validateur lui-même** (`utils/nanobodies.py` du dépôt amont, appelant `metanano.search`
+du sous-module NOVA-nanobody-filter au commit `fe2d586`), on construit l'index comme
+`index_top_sequences(target, None)` le fait, et on demande au moteur ce qu'il pense de
+chacune des 811 soumissions réellement déposées (époques ≤ 26708). Rien n'est réécrit
+sauf la source des séquences (un CSV local au lieu du jeu HF). **L'index est l'archive du
+27 novembre** : elle précède la fenêtre, mais il lui manque ce que le validateur avait en
+plus au moment de juger.
+
+### Ce que dit le moteur
+
+| | n | notées | IC 95 % |
+|---|---|---|---|
+| le moteur dit **doublon** (`is_duplicate`) | 49 | **81,6 %** | 69-90 % |
+| le moteur dit nouveau | 762 | 82,3 % | 79-85 % |
+
+Fisher exact : p = **0,85**. Les 49 le sont tous pour le même motif, « CDR3 identity X %
+(same clonotype) ». Aucune pour « identité entière ≥ 95 % » : les mineurs filtrent
+eux-mêmes cette règle, et personne ne soumet au-dessus de 0,93.
+
+**Le verdict `is_duplicate` ne prédit en rien la notation.** Si les validateurs
+appliquaient ce code, ces 49 séquences seraient refusées ; 40 sont notées.
+
+### Le plafond de 500, mesuré
+
+`n_matches` vaut 500 pour **55 %** des requêtes : le préfiltre k-mer ne retient que les
+500 voisins les plus proches, et le reste n'est jamais regardé. Cela a une conséquence
+mesurable. Parmi les **85** soumissions qui ont un jumeau de CDR3 (≥ 0,85) *dans l'index
+du moteur* :
+
+| | n | notées |
+|---|---|---|
+| le moteur le voit (doublon) | 49 | 82 % |
+| **le moteur ne le voit pas** | **36** | 97 % |
+
+42 % des jumeaux présents dans l'index échappent au contrôle parce qu'ils sont évincés du
+top 500 par des voisins de même charpente. Et **aucun faux positif** : les 49 signalées
+ont toutes un jumeau à ≥ 0,85 selon ma mesure indépendante, donc ma similarité positionnelle
+et l'extraction de CDR du moteur s'accordent là où elles se recoupent.
+
+### Ce que cela établit, et ce que cela n'établit pas
+
+**Établi.** Le code que les validateurs exécutent (identique au commit épinglé et au HEAD
+amont) condamnerait 49 soumissions qui ont pourtant été notées au taux de base. Soit les
+validateurs n'appliquent pas ce contrôle, soit ils l'appliquent sur un autre index.
+
+**Non établi.**
+- *Pourquoi.* Hypothèses non testées : `NOVA_SKIP_HISTORICAL_CHECKS=1` (le code le commente
+  « do not set it in live operation » ; il court-circuiterait aussi l'unicité globale), une
+  autre version du filtre, ou un index différent.
+- *L'index.* Le validateur a, à chaque époque, un index plus gros que le mien. Avec le
+  plafond de 500, un jumeau classé 480ᵉ chez moi peut être évincé chez lui : une partie des
+  49 pourrait ne pas être signalée en vrai. Cela ne renverse pas le résultat (les 36
+  jumeaux non vus sont notés à 97 %), mais il faut le garder en tête. Un index « de la
+  bonne date » est impossible : l'archive n'a pas de date (§48).
+- *Les 18 % de non notées.* Les 9 doublons non notés se concentrent sur 4 époques (26665,
+  26695, 26697, 26699), comme les refus du §44 se groupaient par époque : cela ressemble à
+  une défaillance de mesure par époque, pas à un verdict par séquence.
+
+### Où cela laisse le §54, et mon §100
+
+Le §54 (11 novembre) avait conclu que les règles « CDR3 ≥ 85 % » et « identité entière
+≥ 95 % » n'existent pas, en lisant le guide amont et le validateur de diversité du filtre.
+**Sa conclusion pratique tient** : aucune falaise. **Son raisonnement était faux** : le
+validateur ne « n'appelle jamais » le moteur de recherche, `nanobody_validity.py` l'appelle
+et applique `is_duplicate`. La règle existe dans le code ; elle n'est pas observée dans
+les verdicts. Mon §100 redécouvrait donc à moitié le §54, ce que je n'avais pas vu avant
+de lire ce dernier.
+
+### Conséquence pour le générateur, conditionnelle
+
+`cdr3_is_novel` rejette ~23 % du pool pour une règle que 49 soumissions condamnées par le
+code ont franchie. L'élément le plus intéressant n'est pas la taille du pool (le §98 dit
+que plus large ne vaut rien au-delà de N ≈ 30) mais ce que la règle **force** : des
+mutations du CDR3, qui dégradent le score de façon imprévisible (§90, σ 0,060). Si le
+CDR3 du donneur pouvait être gardé intact, on garderait sa boucle de liaison à 0,72-0,79
+et on satisferait la règle d'identité entière (< 95 %) avec des mutations de charpente ou
+de CDR1/CDR2.
+
+**Je ne recommande pas de le faire sur cette seule preuve** : 49 soumissions observées ne
+sont pas un taux d'acceptation pour *nos* candidats, un candidat refusé est une époque
+perdue, et ce dépôt n'a jamais soumis assez pour estimer ce taux. Deux étapes, dans cet
+ordre : (1) mesurer au GPU ce que vaut un donneur au CDR3 intact par rapport à un CDR3
+permuté (gratuit en soumission) ; (2) ne tester l'acceptation qu'en live, sur peu
+d'époques, quand le propriétaire aura tranché la réinscription.

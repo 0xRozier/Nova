@@ -356,6 +356,7 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | la permutation du CDR3 à 0,70-0,79 | **impossible à poser** : 0 séquence sur 311 au-dessus de 0,45 sur cette cible | §90 |
 | archive-edit avec CDR3 court (≤5) | iiptm 0,258 — le CDR3 est trop court pour lier | 1er déc. |
 | archive-edit avec CDR3 moyen-long (10-20) | **ouvert** : iiptm 0,63-0,75 live, en dessous du champ (0,80) | 1-2 déc. |
+| règle de doublon CDR3 ≥ 85 % de `cdr3_is_novel` | le moteur du validateur la condamne 49 fois sur 811 ; 82 % de ces soumissions sont notées comme les autres. **Ne pas relâcher sans mesure** (cause inconnue) | §101 |
 | hill-climbing inter-epochs (lineage) | mécanisme en place, **efficacité non mesurée** (les deltas du replay sont des valeurs prédites) ; la prémisse « les gagnants le font » n'est **pas soutenue** sur la cible vivante | §98, §100 |
 | replay offline du générateur | outil en place, mais **sans les portes du validateur** (HMMER absent) : ses valeurs sont prédites, pas mesurées | §98, §99 |
 | CDR3 ≤ 7 / V genes rares | repli chimérique : **0 à 1 221 candidats légaux** sur 3 000 (6 en 26663, 0 en 26679) ; qualité réelle inconnue | §99 |
@@ -456,7 +457,7 @@ Elle a attrapé plusieurs de mes propres erreurs ; la garder.
 | fichier | rôle |
 |---|---|
 | `docs/SYNTHESE.md` | **à lire en premier** : l'état, ce qui est établi, ce qui est retiré |
-| `docs/FINDINGS.md` | le journal, 100 sections, chronologique, erreurs conservées |
+| `docs/FINDINGS.md` | le journal, 101 sections, chronologique, erreurs conservées |
 | `docs/DEPLOY.md` | remonter l'environnement local, secrets |
 | `docs/LIUM_DEPLOY.md` | déployer sur un pod Lium GPU (2×RTX4090), pièges documentés |
 | `nova_lab/config.py` | cible, structure, site, seuils ; `PREVIOUS_NANOBODY` garde l'ancienne |
